@@ -1,0 +1,9 @@
+[
+  { "id": "R1", "text": "robotics workshop", "seats": 30, "allowed": ["09:00", "10:00"] },
+  { "id": "R2", "text": "robotics workshop", "seats": 31, "allowed": ["09:00", "10:00"] },
+  { "id": "R3", "text": "robotics workshop", "seats": 33, "allowed": ["09:00", "10:00"] },
+  { "id": "R4", "text": "biology slides", "seats": 36, "allowed": ["09:00"] },
+  { "id": "R5", "text": "robot kits", "seats": 24, "allowed": ["09:00"] },
+  { "id": "R6", "text": "robotics", "seats": 30, "allowed": ["10:00", "11:00"] },
+  { "id": "R7", "text": "poetry", "seats": 30, "allowed": ["09:00"] }
+]

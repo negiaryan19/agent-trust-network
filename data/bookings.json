@@ -1,0 +1,4 @@
+[
+  { "id": "BK-17", "room": "A", "slot": "09:00", "synthetic": true },
+  { "id": "BK-18", "room": "B", "slot": "10:00", "synthetic": true }
+]

@@ -1,31 +1,17 @@
-# Python
-__pycache__/
-*.py[cod]
 .venv/
-.pytest_cache/
-
-# JavaScript
-node_modules/
-dist/
-.vite/
-
-# Local configuration and secrets
 .env
 .env.*
 !.env.example
-*.pem
+.relay/
+.relay-verify/
+dist/
+frontend/node_modules/
+frontend/dist/
 *.key
-
-# Runtime data
-data/runtime/
+*.sqlite*
 *.db
-*.sqlite3
-
-# Editors and operating systems
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
 .DS_Store
-.idea/
-.vscode/
-
-# Logs
-*.log
-

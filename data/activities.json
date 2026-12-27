@@ -1,0 +1,15 @@
+{
+  "policy": "One slot per workshop. Require capacity and all requested equipment. Exclude existing bookings. Choose earliest allowed slot, then smallest sufficient room, then room ID ascending. Return NO_FIT if none.",
+  "activities": [
+    {
+      "id": "robotics",
+      "text": "robotics workshop robot kits sensors coding robots automation",
+      "requires": ["robot_kits"]
+    },
+    {
+      "id": "microscopy",
+      "text": "biology workshop microscope microscopy slides cells",
+      "requires": ["microscopes"]
+    }
+  ]
+}
