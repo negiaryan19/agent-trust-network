@@ -1,0 +1,11 @@
+{
+  "day": "Demo Monday",
+  "synthetic": true,
+  "slots": ["09:00", "10:00", "11:00"],
+  "rooms": [
+    { "id": "A", "capacity": 32, "equipment": ["robot_kits"] },
+    { "id": "B", "capacity": 30, "equipment": ["robot_kits"] },
+    { "id": "C", "capacity": 40, "equipment": ["microscopes"] },
+    { "id": "D", "capacity": 24, "equipment": ["robot_kits"] }
+  ]
+}

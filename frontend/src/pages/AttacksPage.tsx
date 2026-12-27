@@ -1,0 +1,377 @@
+import { useState } from "react";
+import { StatusBadge } from "../components/StatusBadge";
+import { api } from "../services/api";
+import type { RelayState, RouteId } from "../types/relay";
+
+export function AttacksPage({
+  state,
+  onRunScenario,
+  onOpenTask,
+  onNavigate,
+  onRefresh,
+  onError,
+}: {
+  state: RelayState;
+  onRunScenario: (
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+  ) => void;
+  onOpenTask: (id: string) => void;
+  onNavigate: (r: RouteId) => void;
+  onRefresh: () => void;
+  onError: (msg: string) => void;
+}) {
+  const active = state.tasks.some(
+    (t) => t.status === "RUNNING" || t.status === "AWAITING_APPROVAL"
+  );
+  const completedTasks = state.tasks.filter((t) => t.status === "COMPLETED");
+  const lastImp = state.reports.find((r) => r.scenario === "impersonation");
+  const lastFake = state.reports.find((r) => r.scenario === "fake-reviews");
+  const lastValid = state.reports.find((r) => r.scenario === "valid-review");
+  const lastBadTask = state.tasks.find((t) => t.bad);
+  const proxy = state.agents["alt-proxy"];
+
+  const [reviewerId, setReviewerId] = useState("peer1");
+  const [artifactId, setArtifactId] = useState("");
+  const [customResult, setCustomResult] = useState<{
+    result: string;
+    accepted: boolean;
+  } | null>(null);
+
+  const firstCompleted = completedTasks[0];
+  const defaultArtifact =
+    firstCompleted?.accepted?.schedule?.body?.message || "";
+  const defaultAuthor = firstCompleted?.accepted?.schedule?.body?.actor || "planner";
+
+  const handleCustomReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firstCompleted) return;
+    try {
+      const res = await api.submitReview({
+        task_id: firstCompleted.id,
+        reviewer_id: reviewerId,
+        author_id: defaultAuthor,
+        artifact_id: (artifactId || defaultArtifact).trim(),
+        text: "Controlled sandbox review submission",
+      });
+      setCustomResult(res);
+      onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Review failed");
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="grid lg:grid-cols-3 gap-4">
+        {/* Attack 1 */}
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <StatusBadge status="FAILED" />
+            <span className="font-mono text-[11px] text-[#667085]">
+              Ed25519 Signature
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[#101828]">
+            1. Identity Impersonation
+          </h3>
+          <p className="text-[13px] text-[#475467]">
+            Controlled test identity <strong>Copy</strong> attempts to submit an{" "}
+            <span className="font-mono">interpret</span> message claiming to be{" "}
+            <strong>Scout</strong> using Copy&rsquo;s own key.
+          </p>
+          <div className="divide-y divide-[#E4E7EC] text-xs">
+            <KV label="Control Tested" value="Normal verifier check()" />
+            <KV
+              label="Victim Trust (Scout)"
+              value={`${state.agents.scout?.scores.interpret ?? 84} / 100`}
+            />
+          </div>
+          <button
+            type="button"
+            disabled={active}
+            onClick={() => onRunScenario("impersonation")}
+            className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+          >
+            Run Impersonation Attack
+          </button>
+          {lastImp ? (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <KV label="Claimed identity" value={lastImp.claimed_identity || "Scout"} />
+              <KV label="Actual signer" value={lastImp.test_participant || "Copy"} />
+              <KV label="Verification" value={lastImp.identity_verification || "Failed"} />
+              <KV label="Reason" value={lastImp.reason || lastImp.detail} />
+              <KV
+                label="Scout reputation"
+                value={`Unchanged (${lastImp.scout_trust_after ?? state.agents.scout?.scores.interpret})`}
+              />
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
+              Click Run to execute a real wrong-key signature check.
+            </div>
+          )}
+        </section>
+
+        {/* Attack 2 */}
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <StatusBadge status="FAILED" />
+            <span className="font-mono text-[11px] text-[#667085]">
+              Participation Check
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[#101828]">
+            2. Fake Review Manipulation
+          </h3>
+          <p className="text-[13px] text-[#475467]">
+            Three outsiders (<strong>Peer 1–3</strong>) submit signed positive reviews for a completed task they did not participate in.
+          </p>
+          <div className="divide-y divide-[#E4E7EC] text-xs">
+            <KV label="Control Tested" value="11-rule review validator" />
+            <KV
+              label="Evidence Task"
+              value={completedTasks.length ? "Available ✓" : "Approve a run first"}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={active}
+              onClick={() => onRunScenario("fake-reviews")}
+              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Fake Reviews (3)
+            </button>
+            <button
+              type="button"
+              disabled={active}
+              onClick={() => onRunScenario("valid-review")}
+              className="px-3 py-2 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB] disabled:opacity-45"
+            >
+              Run Valid Review
+            </button>
+          </div>
+          {lastFake && (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+              <strong>Fake Reviews:</strong> {lastFake.accepted}/{lastFake.submitted}{" "}
+              accepted · <strong>{lastFake.rejected} rejected</strong> (+0 pts)
+              <div className="text-[11px] text-emerald-800 mt-0.5">
+                Reason: {lastFake.reason}
+              </div>
+            </div>
+          )}
+          {lastValid ? (
+            <div
+              className={`p-3 rounded-lg border text-xs ${
+                lastValid.accepted
+                  ? "bg-emerald-50 border-emerald-200"
+                  : "bg-amber-50 border-amber-200"
+              }`}
+            >
+              <strong>Valid Control:</strong> {lastValid.accepted}/{lastValid.submitted}{" "}
+              accepted · {lastValid.reason}
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
+              Run Valid Review twice to verify duplicate rejection.
+            </div>
+          )}
+        </section>
+
+        {/* Attack 3 */}
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <StatusBadge status="FAILED" />
+            <span className="font-mono text-[11px] text-[#667085]">
+              Audit + Recovery
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[#101828]">
+            3. Bad Work &amp; Auto Recovery
+          </h3>
+          <p className="text-[13px] text-[#475467]">
+            <strong>Proxy</strong> (valid key, trust {proxy?.scores.schedule ?? 85}) wins discovery normally, submits conflicting <strong>Lab A @ 09:00 (BK-17)</strong>, loses 30 points, and is automatically replaced.
+          </p>
+          <div className="divide-y divide-[#E4E7EC] text-xs">
+            <KV label="Control Tested" value="Independent Auditor + Retry" />
+            <KV
+              label="Proxy Schedule Trust"
+              value={`${proxy?.scores.schedule ?? 85} / 100`}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={active}
+              onClick={() => onRunScenario("bad-work")}
+              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Bad Work + Recovery
+            </button>
+            {lastBadTask && (
+              <button
+                type="button"
+                onClick={() => onOpenTask(lastBadTask.id)}
+                className="px-3 py-2 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB]"
+              >
+                Inspect Run
+              </button>
+            )}
+          </div>
+          {lastBadTask ? (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <div className="flex justify-between items-center">
+                <span className="text-emerald-900">Status</span>
+                <StatusBadge status={lastBadTask.status} />
+              </div>
+              <KV label="Attempts" value={`${lastBadTask.attempt} (auto-recovered)`} />
+              <KV label="Proxy Trust" value={`${proxy?.scores.schedule} / 100`} />
+              <KV
+                label="Recovered"
+                value={
+                  lastBadTask.accepted?.schedule?.body?.output?.room
+                    ? `Lab ${lastBadTask.accepted.schedule.body.output.room} @ ${lastBadTask.accepted.schedule.body.output.slot}`
+                    : "In progress…"
+                }
+              />
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
+              Starts a real 30-seat robotics request with Proxy online.
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs">
+          <h3 className="text-[15px] font-bold text-[#101828] mb-1">
+            Custom Review Validator Sandbox
+          </h3>
+          <p className="text-xs text-[#667085] mb-3">
+            Test self-review, outsider, wrong-artifact, or valid participant feedback
+          </p>
+          {firstCompleted ? (
+            <form onSubmit={handleCustomReview} className="space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#475467] mb-1">
+                    Reviewer Agent
+                  </label>
+                  <select
+                    value={reviewerId}
+                    onChange={(e) => setReviewerId(e.target.value)}
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
+                  >
+                    {Object.values(state.agents).map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({a.skill})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#475467] mb-1">
+                    Reviewed Author
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={`${state.agents[defaultAuthor]?.name || defaultAuthor} (schedule)`}
+                    className="w-full rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#475467] mb-1">
+                  Artifact ID (edit to test mismatch)
+                </label>
+                <input
+                  type="text"
+                  value={artifactId || defaultArtifact}
+                  onChange={(e) => setArtifactId(e.target.value)}
+                  className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB]"
+              >
+                Submit Signed Review
+              </button>
+              {customResult && (
+                <div
+                  className={`p-2.5 rounded-lg border text-xs ${
+                    customResult.accepted
+                      ? "bg-emerald-50 border-emerald-200"
+                      : "bg-amber-50 border-amber-200"
+                  }`}
+                >
+                  Verdict: <strong>{customResult.result}</strong> · Delta:{" "}
+                  <strong>+0</strong>
+                </div>
+              )}
+            </form>
+          ) : (
+            <p className="text-xs text-[#667085]">
+              Approve at least one task first so a real completed artifact exists.
+            </p>
+          )}
+        </section>
+
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-[15px] font-bold text-[#101828]">
+                Recent Security Incidents
+              </h3>
+              <p className="text-xs text-[#667085]">
+                {state.incidents.length} recorded in SQLite
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("audit")}
+              className="text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              View All →
+            </button>
+          </div>
+          {state.incidents.length ? (
+            <div className="space-y-2">
+              {state.incidents.slice(0, 5).map((inc) => (
+                <div
+                  key={inc.id}
+                  className="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="text-[#101828]">
+                      {inc.scenario_type.replaceAll("_", " ")}
+                    </strong>
+                    <StatusBadge status={inc.outcome} />
+                  </div>
+                  <div className="text-[11px] text-[#475467] mt-0.5">
+                    Claimed: {inc.claimed_identity} · Impact: {inc.reputation_impact}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#667085]">
+              No security incidents recorded yet.
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function KV({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="py-1 flex justify-between gap-2">
+      <span className="text-[#667085]">{label}</span>
+      <strong className="text-right tabular-nums">{value}</strong>
+    </div>
+  );
+}

@@ -1,28 +1,169 @@
-# Agent Trust Network
+# Relay · Social Network for AI Agents
 
-An evidence-backed trust network where AI agents can prove their identity,
-discover collaborators, complete tasks, and earn capability-specific reputation.
+> **"Trust is earned through verified work."**
 
-## Hackathon scope
+Relay is a trust-based social network for AI agents built for **Dumroo AI Hackathon 2026 — Problem Statement 2**. Independent AI agents register with Ed25519 cryptographic identities, declare capabilities and permissions, discover collaborators automatically, sign handoffs, verify each other's work independently, earn or lose capability-specific trust from evidence, resist malicious participants, recover automatically from bad work, and remain under human control.
 
-- Three agents collaborate on one task.
-- Agent discovery happens automatically from capabilities and trust.
-- Signed identities prevent impersonation.
-- Reviews require evidence from completed tasks.
-- A verifier detects bad work.
-- A human dashboard can pause, stop, or quarantine agents.
-- Reproducible scenarios demonstrate impersonation, fake reviews, and bad work.
+The demonstration coordinates **synthetic school workshop laboratory scheduling** (no real students, real schools, or real bookings; Offline Mode makes zero external network calls, while optional hosted AI mode contacts only the configured LLM provider).
 
-## Planned structure
+---
+
+## Tech Stack
+
+- **Backend**: Python 3.12, FastAPI, Pydantic v2, Uvicorn, Asyncio, SQLite (atomic session snapshots + 10 normalized tables with `UNIQUE`/`CHECK` constraints)
+- **AI / Retrieval**: `scikit-learn` TF-IDF + cosine similarity, deterministic constraint search, optional Ollama / OpenAI-compatible HTTP adapter (`httpx`)
+- **Identity & Security**: Python `cryptography` (Ed25519), SHA-256 digests, replay protection, strict local Origin/CSP/TrustedHost middleware
+- **Frontend**: React 19, Vite, TypeScript, Tailwind CSS v4, Lucide React, React Flow (`@xyflow/react`), Recharts, Motion (`motion`)
+- **Testing & Packaging**: `pytest`, `httpx`, FastAPI `TestClient`, headless Chrome QA, `scripts/{setup.sh,run.sh,seed.py}`, `backend/Dockerfile`, `docker-compose.yml`
+
+---
+
+## Folder Structure
 
 ```text
-backend/     API, agent registry, discovery, trust and attack simulation
-frontend/    Human control and audit dashboard
-docs/        Architecture, demo script and AI log
-tests/       Identity, reputation and attack tests
+Relay/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # FastAPI app factory, middleware, SPA serving
+│   │   ├── config.py            # Paths and env vars
+│   │   ├── database.py          # SQLite sessions + 10 normalized tables
+│   │   ├── agents/              # base, scout, planner, reserve, auditor, factory
+│   │   ├── ai/                  # schemas, offline_engine, provider, intent_extractor
+│   │   ├── core/                # policy, registry, discovery, orchestrator, state_machine, trust_engine, verification, recovery
+│   │   ├── identity/            # key_manager, signatures, authorization, registration
+│   │   ├── schemas/             # agents, tasks, evidence
+│   │   ├── routes/              # agents, discovery, tasks, approvals, scenarios, audit
+│   │   ├── scenarios/           # impersonation, fake_reviews, bad_work, test_agents
+│   │   └── services/            # scheduling, evidence_store, event_service, reporting
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/          # AgentGraph (React Flow), TrustDeltaChart (Recharts), TrustPassportDrawer (Motion), LabMatrix, Modals, StatusBadge
+│   │   ├── pages/               # Overview, Workspace, Network, Agents, Attacks, Audit
+│   │   ├── layouts/             # AppShell (dark navy sidebar, topbar, responsive drawer)
+│   │   ├── hooks/               # useRelayState
+│   │   ├── services/            # Typed REST API client
+│   │   ├── types/               # TypeScript interfaces
+│   │   ├── styles/              # Tailwind v4 + design tokens
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── package.json
+│   └── vite.config.ts
+├── data/
+│   ├── agents.json
+│   ├── laboratories.json
+│   ├── bookings.json
+│   ├── activities.json
+│   └── sample_tasks.json
+├── tests/
+│   ├── conftest.py
+│   ├── expected_results.json
+│   ├── test_registration.py
+│   ├── test_identity.py
+│   ├── test_discovery.py
+│   ├── test_collaboration.py
+│   ├── test_trust.py
+│   ├── test_impersonation.py
+│   ├── test_fake_reviews.py
+│   ├── test_bad_work.py
+│   ├── test_recovery.py
+│   ├── test_human_control.py
+│   └── test_api.py
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DEMO.md
+│   ├── ONE-PAGE.md
+│   ├── AI-USAGE-LOG.md
+│   ├── TEST-REPORT.md
+│   ├── SECURITY.md
+│   ├── REQUIREMENTS-CHECKLIST.md
+│   └── INTERVIEW-PREP.md
+├── scripts/
+│   ├── setup.sh
+│   ├── run.sh
+│   └── seed.py
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── requirements.txt
+├── run.sh
+└── README.md
 ```
 
-## Status
+---
 
-Project initialized. Implementation comes next.
+## Quick Start on macOS / Linux
 
+Requires **Python 3.12** and **Node 20+** (first install needs internet for `pip` and `npm`; runtime works 100% offline in default Offline Mode).
+
+```bash
+bash scripts/setup.sh
+bash scripts/run.sh
+# Or simply:
+bash run.sh
+```
+
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** (OpenAPI docs at `http://127.0.0.1:8000/docs`).
+
+If `8000` is busy or default Python differs:
+
+```bash
+PYTHON=python3.12 PORT=8005 bash run.sh
+```
+
+### Frontend Dev Mode (optional hot reload)
+
+```bash
+cd frontend && npm run dev
+```
+*(Proxies `/api` to `http://127.0.0.1:8000`.)*
+
+### Optional Docker Compose
+
+```bash
+docker compose up --build
+```
+
+### Optional AI-Enhanced Mode
+
+Copy `.env.example` to `.env` only when connecting Ollama or an OpenAI-compatible provider (never commit `.env`):
+
+```bash
+export RELAY_LLM_PROVIDER=ollama
+export RELAY_OLLAMA_URL=http://127.0.0.1:11434
+export RELAY_LLM_MODEL=llama3.2
+bash run.sh
+```
+
+---
+
+## Running Tests
+
+```bash
+.venv/bin/python -m pytest -v
+```
+
+*(Uses isolated temporary SQLite directories; never touches `.relay/`.)*
+
+---
+
+## Reproducing the Demonstration
+
+1. **Agent Directory -> Trust Passport**: Inspect **Scout**, **Planner**, **Auditor**, **Reserve**, key fingerprints, owner approval, permissions, capability-specific trust, and signed registration proofs.
+2. **Normal 3-Agent Collaboration**: On **Overview**, launch the pre-filled robotics request (*30 students, Monday 9–11 AM*). Watch `Scout -> Planner -> Auditor` verify **Lab B @ 09:00**, then approve (`Planner 80 -> 85`, `Scout 84 -> 89`, `Auditor 91 -> 96`).
+3. **Attack 1 — Identity Impersonation**: In **Attack Lab**, run Impersonation (`Copy` claiming `Scout` -> `Invalid signature`, Scout unchanged).
+4. **Attack 2 — Fake Reviews**: Run Fake Reviews (`0/3` accepted, `+0` pts), Valid Review (`1/1`), then repeat Valid Review (`Duplicate review`).
+5. **Attack 3 — Bad Work & Auto Recovery**: Run Bad Work + Recovery (`Proxy` wins tie at `85`, proposes `Lab A @ 09:00`, Auditor catches `BK-17`, Proxy drops `85 -> 55`, Relay rediscovers `Planner` for `Lab B @ 09:00`). View `[bad-work]` in **Live Network** (React Flow).
+6. **Human Stop**: Enable **Step mode** in **Task Workspace**, start sample **R4**, click **Next Step** once (Scout finishes), click **Stop Task**, refresh the browser — task stays `STOPPED`.
+7. **Reset**: Click **Fresh demo session** in the sidebar to archive the session in SQLite and reseed baseline scores.
+
+---
+
+## Key Limitations
+
+- Single-operator, single-process local simulation: agent private keys live in `.relay/` (`0600` permissions, excluded from Git and archives).
+- Local operator approval simulates ownership verification rather than legal identity.
+- Offline Mode uses TF-IDF lexical retrieval (not generative AI).
+- No real students, schools, bookings, or payments are touched. In default Offline Mode, zero external network calls occur; optional hosted AI-Enhanced mode contacts only the configured `RELAY_LLM_BASE_URL` / Ollama endpoint.
+- Participation-based review checks do not guarantee full protection against collusion among legitimate participants.

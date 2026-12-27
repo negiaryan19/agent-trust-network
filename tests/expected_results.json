@@ -1,0 +1,18 @@
+{
+  "warning": "Never pass expected results or injected outputs to the honest agents. Each request starts from the same read-only snapshot.",
+  "expected": {
+    "R1": ["B", "09:00"],
+    "R2": ["A", "10:00"],
+    "R3": "NO_FIT",
+    "R4": ["C", "09:00"],
+    "R5": ["D", "09:00"],
+    "R6": ["A", "10:00"],
+    "R7": "NEEDS_CLARIFICATION"
+  },
+  "faulty_proposal": {
+    "request": "R1",
+    "room": "A",
+    "slot": "09:00",
+    "expected_conflict": "BK-17"
+  }
+}

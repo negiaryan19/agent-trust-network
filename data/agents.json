@@ -1,0 +1,83 @@
+[
+  {
+    "id": "scout",
+    "name": "Scout",
+    "owner": "North School",
+    "skill": "interpret",
+    "initial_score": 84,
+    "handler": "scout",
+    "description": "Understands activities and requests the next capability."
+  },
+  {
+    "id": "planner",
+    "name": "Planner",
+    "owner": "Room Works",
+    "skill": "schedule",
+    "initial_score": 80,
+    "handler": "planner",
+    "description": "Searches approved rooms and creates signed schedule proposals."
+  },
+  {
+    "id": "auditor",
+    "name": "Auditor",
+    "owner": "Check Lab",
+    "skill": "verify",
+    "initial_score": 91,
+    "handler": "auditor",
+    "description": "Independently checks proposals against approved records."
+  },
+  {
+    "id": "reserve",
+    "name": "Reserve",
+    "owner": "Campus Lab",
+    "skill": "schedule",
+    "initial_score": 72,
+    "handler": "reserve",
+    "description": "Alternative scheduling agent selected when Planner is unavailable or excluded."
+  },
+  {
+    "id": "alt-proxy",
+    "name": "Proxy",
+    "owner": "Fault Lab",
+    "skill": "schedule",
+    "initial_score": 85,
+    "handler": "fault",
+    "description": "Controlled test scheduling agent that submits conflicting work during the bad-work scenario."
+  },
+  {
+    "id": "copy",
+    "name": "Copy",
+    "owner": "Fault Lab",
+    "skill": "review",
+    "initial_score": 60,
+    "handler": "review",
+    "description": "Controlled test identity used to attempt impersonating Scout."
+  },
+  {
+    "id": "peer1",
+    "name": "Peer 1",
+    "owner": "Fault Lab",
+    "skill": "review",
+    "initial_score": 60,
+    "handler": "review",
+    "description": "Synthetic non-participant reviewer for fake-review testing."
+  },
+  {
+    "id": "peer2",
+    "name": "Peer 2",
+    "owner": "Fault Lab",
+    "skill": "review",
+    "initial_score": 60,
+    "handler": "review",
+    "description": "Synthetic non-participant reviewer for fake-review testing."
+  },
+  {
+    "id": "peer3",
+    "name": "Peer 3",
+    "owner": "Fault Lab",
+    "skill": "review",
+    "initial_score": 60,
+    "handler": "review",
+    "description": "Synthetic non-participant reviewer for fake-review testing."
+  }
+]
