@@ -1,25 +1,21 @@
-# Requirements Checklist (Dumroo Problem 2)
+# Requirements Checklist (Official Dumroo Problem 2 PDF + Master Plan)
 
 | Requirement | Implementation File(s) | Test(s) | Demo Step | Status |
 |---|---|---|---|---|
-| Agent registration (Ed25519 challenge-response, no dupes, no challenge reuse) | `relay/identity.py`, `relay/app.py` (`/api/v1/agents/register`, `/challenge`, `/enrol`) | `test_identity`, `test_v1_challenge_response_enrolment_and_security` | Agent Directory -> `+ Register Agent` | Done |
-| Capability & permission model (enforced in backend) | `relay/policy.py`, `relay/identity.py`, `relay/workflow.py` | `test_self_verification_and_permission_enforcement`, `test_rank` | Trust Passport drawer | Done |
-| Automatic dynamic discovery + explanation | `relay/identity.py` (`discover`), `relay/app.py` (`/discovery/search`) | `test_rank`, `test_bad_work`, `test_v1_full_endpoints...` | Timeline event modal / Live Network Discovery Sandbox | Done |
-| >= 3 legitimate agents collaborating (Scout, Planner, Auditor + Reserve) | `relay/agents.py`, `relay/workflow.py`, `relay/policy.py` | `test_fixture`, `test_api`, `test_background` | Overview -> Launch Collaborating Agents | Done |
-| Independent Auditor (separate TF-IDF + enumeration, no self-verify) | `relay/agents.py` (`audit`, `AUDITOR_VECTOR`), `relay/workflow.py` | `test_independent_checks`, `test_audit_structured_conflicts_and_mixed_fields` | Verification Evidence panel | Done |
-| Dual-mode AI (Offline TF-IDF default + optional validated LLM adapter) | `relay/ai.py`, `relay/agents.py` | `test_offline_natural_language_extraction`, `test_ai_enhanced_fallback_on_malformed_llm` | Overview badge & Preview Intent Extraction | Done |
-| All 7 scheduling fixture cases (`R1`–`R7`) | `data/labs.json`, `relay/agents.py` | `test_fixture[R1..R7]` (`tests/expected.json`) | Task Workspace -> `Load R1–R7 Sample` | Done |
-| Signed handoffs, replay/tamper/handoff-shape protection | `relay/identity.py`, `relay/workflow.py`, `relay/agents.py` | `test_signature_replay`, `test_unexpected_handoff` | Click any event in Timeline | Done |
-| Evidence-based capability trust (idempotent, clamped `0–100`) | `relay/workflow.py` (`change`), `relay/store.py` (`UNIQUE event_key`) | `test_reputation_and_feedback`, `test_sqlite_normalized_tables_and_unique_constraints` | Trust Impact panel & Audit -> Trust Events | Done |
-| Original Feature: Trust Passport | `relay/app.py` (`_passport`), `relay/static/app.js` | `test_v1_full_endpoints...`, headless Chrome QA | Click any agent node or card | Done |
-| Attack 1: Identity Impersonation (`Copy` -> `Scout`) | `relay/scenarios.py`, `relay/workflow.py` (`check`) | `test_impersonation` | Attack Lab -> Run Impersonation Attack | Done |
-| Attack 2: Fake Reviews (`Peer 1–3`) + Valid + Duplicate + Self/Mismatch | `relay/scenarios.py` (`review`, `submit_review`) | `test_reputation_and_feedback`, `test_v1_full_endpoints...` | Attack Lab -> Fake / Valid / Custom Sandbox | Done |
-| Attack 3: Bad Work (`Proxy` -> `Lab A 09:00` / `BK-17`, `85->55`) | `relay/agents.py` (`fault`), `relay/workflow.py` | `test_bad_work`, `test_background` | Attack Lab -> Run Bad Work + Recovery | Done |
-| Original Feature: Automatic Recovery (max 1 retry) | `relay/workflow.py` (`receive`), `relay/policy.py` (`MAX_RETRIES`) | `test_bad_work`, `test_exhaust_recovery` | Task Workspace + Live Network (`[bad-work]`) | Done |
-| Human controls: Approve, Reject with reason, Stop (persists across reload), Step mode, Quarantine/Restore | `relay/workflow.py`, `relay/app.py`, `relay/static/app.js` | `test_late_result`, `test_api`, `test_restart`, `test_v1_full_endpoints...`, Chrome QA | Workspace & Agent Directory | Done |
-| Persistent SQLite storage (atomic snapshots + normalized tables + migration) | `relay/store.py` | `test_sqlite_normalized_tables_and_unique_constraints`, `test_legacy_snapshot_migration`, `test_restart` | Refresh browser / `/api/v1/sessions` | Done |
-| 6-page console UI, responsive (`1440`/`1366`/`390`), zero console/HTTP errors | `relay/static/*` | Headless Chrome QA (`ok: true`, 0 console errors, 0 404s, 0 overflow) | Open `http://127.0.0.1:8000` | Done |
-| Documentation & honest AI log | `README.md`, `docs/*.md` | Reviewed against code & actual test outputs | Repository root & `docs/` | Done |
-| Clean source ZIP (no `.venv`, `.relay`, keys, DBs, `.git`) | `dist/relay-clean-source.zip` | Verified with `unzip -l` (42 files, 106 KB) | Local `dist/` folder | Done |
-| Optional: Live Ollama / hosted LLM verification | `relay/ai.py` | Mocked fallback tested only | Not required for offline demo | Partial (mock-verified) |
-| Optional: Docker Compose | Not added | — | Local `bash run.sh` verified | Intentionally omitted |
+| 1. Agent profiles (skills, owner, permissions) | `backend/app/identity/`, `backend/app/routes/agents.py`, `frontend/src/pages/AgentsPage.tsx` | `test_registration.py` | Agent Directory -> Trust Passport | Done |
+| 2. Discovery without human choosing | `backend/app/core/discovery.py`, `backend/app/routes/discovery.py` | `test_discovery.py` | Timeline modal / Live Network Sandbox | Done |
+| 3. Teamwork (3+ legitimate agents on one real task) | `backend/app/agents/`, `backend/app/core/orchestrator.py` | `test_collaboration.py`, `test_api.py` | Overview -> Launch Collaborating Agents | Done |
+| 4. Trust (gain/lose, capability-specific, hard to cheat) | `backend/app/core/trust_engine.py`, `backend/app/database.py` | `test_trust.py` | Trust Impact & Audit -> Trust Events | Done |
+| 5. Human control (inspect, reject, stop anytime, quarantine) | `backend/app/core/orchestrator.py`, `backend/app/routes/approvals.py` | `test_human_control.py`, `test_api.py` | Step Mode -> Stop -> Refresh | Done |
+| Bonus feature + origin explained | **Trust Passports** + **Automatic Recovery** (`TrustPassportDrawer.tsx`, `AgentGraph.tsx`) | `test_bad_work.py`, `test_recovery.py`, Chrome QA | Click node / `[bad-work]` graph | Done |
+| Attack 1: Impersonation (try, response, reputation) | `backend/app/scenarios/impersonation.py` | `test_impersonation.py` | Attack Lab -> Run Impersonation | Done |
+| Attack 2: Fake reviews + self-review + valid/duplicate | `backend/app/scenarios/fake_reviews.py` | `test_fake_reviews.py` | Attack Lab -> Fake / Valid / Sandbox | Done |
+| Attack 3: Bad work (`BK-17`, `85->55`) + recovery | `backend/app/agents/agent_factory.py`, `backend/app/core/recovery.py` | `test_bad_work.py`, `test_recovery.py` | Attack Lab -> Bad Work + Recovery | Done |
+| Dual-mode AI (Offline TF-IDF + optional validated LLM) | `backend/app/ai/*` | `test_collaboration.py` (PM & fallback tested) | Overview badge & Preview | Done (live LLM unverified) |
+| All 7 cases (`R1`–`R7`) | `data/*.json`, `tests/expected_results.json` | `test_collaboration.py` | Task Workspace -> Load Sample | Done |
+| 6-page React + Vite + TS + Tailwind + React Flow + Recharts + Motion UI | `frontend/src/*` | `npm run build` + headless Chrome QA (`ok: true`) | `http://127.0.0.1:8005` | Done |
+| Setup & run docs + one-page report + honest AI log | `README.md`, `docs/ONE-PAGE.md`, `docs/AI-USAGE-LOG.md`, `docs/DEMO.md`, `scripts/*` | Verified against current file tree | Repo root & `docs/` | Done |
+| Rules: test data only, no real outreach/money, no keys/passwords | `data/*.json`, `.gitignore`, secret scan | Verified clean | PR #1 & ZIP | Done |
+| Clean source ZIP (no `.venv`, `.relay`, `node_modules`, keys, DBs) | `dist/relay-clean-source.zip` | Verified with `unzip -t` | Local `dist/` | Done |
+| Optional: `docker compose up --build` | `docker-compose.yml`, `backend/Dockerfile` | Not run (Docker unverified) | — | Optional / unverified |
+| Submission: record short demo video & submit form | Human deliverable ([DEMO.md](file:///Users/aryannegi/Documents/Codex/Relay/docs/DEMO.md)) | — | Human step | Pending human |

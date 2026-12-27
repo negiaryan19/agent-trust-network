@@ -1,35 +1,31 @@
 # Relay Architecture
 
-This document illustrates Relay's architecture and core protocols using Mermaid diagrams.
-
 ## 1. System Architecture (Modular Monolith)
 
 ```mermaid
 flowchart LR
-    UI["Browser Console<br/>(6 pages · inline SVG)"] -->|REST / JSON| API["FastAPI App<br/>(relay/app.py)"]
-    API --> AI["Dual-Mode Parser<br/>(relay/ai.py)"]
-    API --> ORCH["Task Orchestrator<br/>(relay/workflow.py)"]
-    API --> SCEN["Attack Scenarios<br/>(relay/scenarios.py)"]
-    ORCH --> DISC["Discovery Engine<br/>(relay/identity.py)"]
-    ORCH --> REG["Ed25519 Registry<br/>(relay/identity.py)"]
-    ORCH --> AGENTS["Independent Handlers<br/>Scout · Planner · Reserve · Auditor · Proxy"]
+    UI["React Console<br/>(frontend/ · Vite · Tailwind · React Flow · Recharts · Motion)"] -->|REST / JSON| API["FastAPI App<br/>(backend/app/main.py + routes/)"]
+    API --> AI["Dual-Mode Parser<br/>(backend/app/ai/)"]
+    API --> ORCH["Task Orchestrator<br/>(backend/app/core/orchestrator.py)"]
+    API --> SCEN["Attack Scenarios<br/>(backend/app/scenarios/)"]
+    ORCH --> DISC["Discovery Engine<br/>(backend/app/core/discovery.py)"]
+    ORCH --> REG["Ed25519 Registry<br/>(backend/app/identity/)"]
+    ORCH --> AGENTS["Independent Handlers<br/>(backend/app/agents/)<br/>Scout · Planner · Reserve · Auditor · Proxy"]
     SCEN --> REG
     SCEN --> ORCH
-    ORCH --> DB["SQLite Store<br/>(relay/store.py)<br/>sessions + 10 normalized tables"]
-    AGENTS -.->|read-only snapshot| DATA["data/labs.json"]
+    ORCH --> DB["SQLite Store<br/>(backend/app/database.py)<br/>sessions + 10 normalized tables"]
+    AGENTS -.->|read-only snapshot| DATA["data/*.json"]
     REG -.->|0600 key files| KEYS[".relay/*.key"]
 ```
 
-> **Note:** Agents are independently registered handlers with distinct Ed25519 keys, permissions, and capabilities, running inside a single local Python process for hackathon reproducibility.
+> Agents are independently registered handlers with distinct Ed25519 keys, permissions, and capabilities, running inside a single local Python process for reproducible hackathon evaluation.
 
----
-
-## 2. Challenge-Response Agent Registration
+## 2. Challenge-Response Registration
 
 ```mermaid
 sequenceDiagram
     participant Op as Local Operator
-    participant Reg as Registry (identity.py)
+    participant Reg as Registry (identity/registration.py)
     participant Agent as New Agent Keypair
     participant DB as SQLite Store
 
@@ -42,8 +38,6 @@ sequenceDiagram
     Note over Reg,DB: Private keys never leave .relay/ or appear in API responses
 ```
 
----
-
 ## 3. Automatic Capability Discovery
 
 ```mermaid
@@ -51,9 +45,9 @@ flowchart TD
     REQ["Capability Request<br/>(e.g. schedule, min_score=60)"] --> LOOP["Evaluate Registered Agents"]
     LOOP --> F1{"Identity verified<br/>& owner approved?"}
     F1 -->|No| EX["Exclude + Record Reason"]
-    F1 -->|Yes| F2{"Exact capability &<br/>required permission?"}
+    F1 -->|Yes| F2{"Declared capability &<br/>required permission?"}
     F2 -->|No| EX
-    F2 -->|Yes| F3{"Online, not quarantined,<br/>not excluded, not self-verify?"}
+    F2 -->|Yes| F3{"Online, local signing ready,<br/>not quarantined, not self-verify?"}
     F3 -->|No| EX
     F3 -->|Yes| F4{"Capability trust<br/>>= MIN_SCORE (60)?"}
     F4 -->|No| EX
@@ -62,9 +56,7 @@ flowchart TD
     RANK --> WIN["Selected Winner + Full Candidate Explanation"]
 ```
 
----
-
-## 4. Normal 3-Agent Task Collaboration
+## 4. Normal 3-Agent Collaboration
 
 ```mermaid
 sequenceDiagram
@@ -82,15 +74,13 @@ sequenceDiagram
     O->>P: Discover & dispatch signed assignment
     P-->>O: Signed proposal (Lab B @ 09:00, next=verify)
     O->>A: Discover (excluding Planner) & dispatch independent audit
-    A->>A: Re-read original request + labs.json (own TF-IDF + enumeration)
+    A->>A: Re-read original request + data/*.json (own TF-IDF + enumeration)
     A-->>O: Signed verdict (valid=true, 5/5 checks passed)
     O->>H: AWAITING_APPROVAL
     H->>O: Approve Recommendation
     O->>T: Idempotent +5 per contributing capability
     O->>H: COMPLETED (final = Lab B @ 09:00)
 ```
-
----
 
 ## 5. Evidence-Based Trust Update (Idempotent)
 
@@ -107,8 +97,6 @@ flowchart LR
     KEY -->|New| CLAMP["Clamp [0, 100] & write<br/>trust_events + audit_events"]
 ```
 
----
-
 ## 6. Bad-Work Detection & Automatic Recovery
 
 ```mermaid
@@ -123,11 +111,10 @@ flowchart TD
     CHK -->|Yes| EXCL["Exclude Proxy · attempt = 2"]
     EXCL --> D2["Rediscover scheduler -> Planner selected"]
     D2 --> PL["Planner proposes Lab B @ 09:00"]
-    PL --> AU2["Auditor verifies 5/5 checks PASSED"]
+    AU2["Auditor verifies 5/5 checks PASSED"]
+    PL --> AU2
     AU2 --> WAIT["AWAITING_APPROVAL (Human decides)"]
 ```
-
----
 
 ## 7. Human Stop & Quarantine Control
 
@@ -143,5 +130,3 @@ stateDiagram-v2
     AWAITING_APPROVAL --> STOPPED: Human Stop / Quarantine Contributor
     STOPPED --> STOPPED: Late Worker Result Discarded
 ```
-
-When `Stop` or `Quarantine` runs, the SQLite transaction persists `status = STOPPED`, records `stopped_at`, and clears `assignment = None`. Even if an in-flight worker thread finishes computation afterwards, `receive()` rejects its output immediately. Restoring a quarantined agent does not resume previously stopped tasks.

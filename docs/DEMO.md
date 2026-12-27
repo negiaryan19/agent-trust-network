@@ -17,4 +17,4 @@ Prepare a fresh session (`Fresh demo session` in sidebar). Use a `1366px` or wid
 
 ## Live Change Rehearsal (Final-Round Interview)
 
-Edit `MIN_SCORE = 60` -> `81` in `relay/policy.py`, restart `bash run.sh`, click **Fresh demo session**, and run the default 30-seat task: **Planner** (`80`) and **Reserve** (`72`) both fail eligibility and the task stops safely with `No eligible worker`. Restore `MIN_SCORE = 60` afterwards. (See `docs/INTERVIEW-PREP.md` for two more live changes.)
+Edit `MIN_SCORE = 60` -> `81` in `backend/app/core/policy.py`, restart `bash run.sh`, click **Fresh demo session**, and run the default 30-seat task: **Planner** (`80`) and **Reserve** (`72`) both fail eligibility and the task stops safely with `No eligible worker`. Restore `MIN_SCORE = 60` afterwards. (See `docs/INTERVIEW-PREP.md` for two more live changes.)
