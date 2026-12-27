@@ -5,7 +5,11 @@ from .event_service import ensure_defaults
 
 
 def _pick_normal_task(tasks: list[dict]) -> dict | None:
-    normal = [t for t in tasks if not t.get("bad")]
+    normal = [
+        t
+        for t in tasks
+        if not t.get("bad") and t.get("scenario") not in ("collusion", "late_cheat")
+    ]
     if not normal:
         return None
     priority = {
@@ -21,7 +25,7 @@ def _pick_normal_task(tasks: list[dict]) -> dict | None:
 
 
 def _pick_bad_task(tasks: list[dict]) -> dict | None:
-    bad_tasks = [t for t in tasks if t.get("bad")]
+    bad_tasks = [t for t in tasks if t.get("bad") and t.get("scenario") != "late_cheat"]
     if not bad_tasks:
         return None
 
@@ -562,6 +566,17 @@ def build_judge_status(state: dict, *, network_identity: dict | None = None) -> 
         )
     )
 
+    collusion_rep = next((r for r in reports if r.get("scenario") == "collusion"), None)
+    late_rep = next((r for r in reports if r.get("scenario") == "late-cheat"), None)
+    adv_contained = sum(
+        1
+        for ok in (
+            bool(collusion_rep and collusion_rep.get("outcome") == "BLOCKED"),
+            bool(late_rep and late_rep.get("outcome") == "CONTAINED"),
+        )
+        if ok
+    )
+
     return {
         "session_id": state["id"],
         "completed_count": completed_count,
@@ -576,6 +591,12 @@ def build_judge_status(state: dict, *, network_identity: dict | None = None) -> 
         "bad_task_id": bad_task["id"] if bad_task else None,
         "bad_task_status": bad_task["status"] if bad_task else None,
         "steps": steps,
+        "advanced_attacks": {
+            "collusion": collusion_rep,
+            "late_cheat": late_rep,
+            "contained": adv_contained,
+            "total": 2,
+        },
         "scorecard": {
             "verified_identities": verified_identities,
             "total_identities": len(agents),
@@ -586,6 +607,9 @@ def build_judge_status(state: dict, *, network_identity: dict | None = None) -> 
             ),
             "attacks_contained": attacks_contained,
             "attacks_total": 3,
+            "advanced_contained": adv_contained,
+            "advanced_total": 2,
+            "total_attacks_contained": attacks_contained + adv_contained,
             "blocked_incidents": len(incidents),
             "fake_trust_gained": fake_trust_gained,
             "recovery_attempts": recovery_attempts,

@@ -5,6 +5,7 @@ import type { RelayState } from "../types/relay";
 export function useRelayState(enabled = true) {
   const [state, setState] = useState<RelayState | null>(null);
   const [connected, setConnected] = useState(true);
+  const [liveMode, setLiveMode] = useState<"sse" | "polling">("polling");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ msg: string; kind: "error" | "success" } | null>(null);
   const lastHashRef = useRef("");
@@ -31,20 +32,54 @@ export function useRelayState(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const loop = async () => {
-      if (!pendingRef.current && active) {
-        await refresh();
-      }
-      if (active) {
-        timer = setTimeout(loop, 800);
-      }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let es: EventSource | null = null;
+
+    const startPolling = () => {
+      if (!active || timer) return;
+      setLiveMode("polling");
+      const loop = async () => {
+        if (!pendingRef.current && active) {
+          await refresh();
+        }
+        if (active) {
+          timer = setTimeout(loop, 900);
+        }
+      };
+      loop();
     };
-    loop();
+
+    void refresh();
+    if (typeof EventSource !== "undefined") {
+      try {
+        es = new EventSource("/api/v1/stream");
+        es.onopen = () => {
+          if (active) {
+            setLiveMode("sse");
+            setConnected(true);
+          }
+        };
+        es.addEventListener("state", () => {
+          if (!pendingRef.current && active) void refresh();
+        });
+        es.onerror = () => {
+          if (!active) return;
+          es?.close();
+          es = null;
+          startPolling();
+        };
+      } catch {
+        startPolling();
+      }
+    } else {
+      startPolling();
+    }
+
     return () => {
       active = false;
       refreshVersion.current++;
-      clearTimeout(timer);
+      if (es) es.close();
+      if (timer) clearTimeout(timer);
     };
   }, [enabled, refresh]);
 
@@ -96,6 +131,7 @@ export function useRelayState(enabled = true) {
   return {
     state,
     connected,
+    liveMode,
     busy,
     notice,
     setNotice,

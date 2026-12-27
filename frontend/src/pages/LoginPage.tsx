@@ -14,15 +14,19 @@ import { useState } from "react";
 export function LoginPage({
   username,
   demoMode,
+  publicDemoMode = false,
   busy,
   error,
   onLogin,
+  onGuestDemo,
 }: {
   username: string;
   demoMode: boolean;
+  publicDemoMode?: boolean;
   busy: boolean;
   error: string | null;
   onLogin: (username: string, password: string) => Promise<void>;
+  onGuestDemo?: () => Promise<void>;
 }) {
   const [user, setUser] = useState(username);
   const [password, setPassword] = useState("");
@@ -126,6 +130,17 @@ export function LoginPage({
                 Use demo login
               </button>
             </div>
+          )}
+
+          {publicDemoMode && onGuestDemo && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onGuestDemo()}
+              className="mt-3 w-full py-2.5 px-4 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-xs font-semibold hover:bg-indigo-100 disabled:opacity-50"
+            >
+              Try Isolated Guest Demo (separate synthetic sandbox)
+            </button>
           )}
 
           <p className="login-privacy">Credentials stay on this device and are never sent to an external service.</p>

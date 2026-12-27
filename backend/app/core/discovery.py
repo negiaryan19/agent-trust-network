@@ -27,6 +27,7 @@ def discover(
         )
         is_approved = bool(a["approved"])
         not_quarantined = not a["quarantined"]
+        not_probation = skill not in a.get("probation_capabilities", [])
         is_external = bool(a.get("external_key"))
         has_endpoint = bool(a.get("external_endpoint"))
         trial_passed = bool(a.get("trial_passed"))
@@ -58,6 +59,8 @@ def discover(
             reasons.append("unapproved owner")
         if not not_quarantined:
             reasons.append("quarantined")
+        if not not_probation:
+            reasons.append(f"{skill} capability on probation")
         if external_blocked_reason:
             reasons.append(external_blocked_reason)
         elif not is_available:

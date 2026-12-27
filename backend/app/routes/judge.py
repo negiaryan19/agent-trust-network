@@ -15,13 +15,13 @@ class JudgeInspectInput(BaseModel):
 
 @router.get("")
 async def v1_judge_status(request: Request):
-    db = request.app.state.db
+    db = request.state.db
     return build_judge_status(db.read(), network_identity=db.registry.keys.network_identity())
 
 
 @router.post("/inspect")
 async def v1_judge_inspect(request: Request, body: JudgeInspectInput):
-    db = request.app.state.db
+    db = request.state.db
     with db.edit() as s:
         ensure_defaults(s)
         agent = s["agents"].get(body.agent_id)
@@ -43,7 +43,7 @@ async def v1_judge_inspect(request: Request, body: JudgeInspectInput):
 
 @router.post("/evidence-export")
 async def v1_judge_evidence_export(request: Request):
-    db = request.app.state.db
+    db = request.state.db
     with db.edit() as s:
         ensure_defaults(s)
         ts = now_iso()

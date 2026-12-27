@@ -72,7 +72,7 @@ async def v1_agents(
     min_score: int | None = Query(default=None, ge=0, le=100),
     q: str | None = Query(default=None, max_length=80),
 ):
-    s = request.app.state.db.read()
+    s = request.state.db.read()
     items = []
     needle = q.strip().lower() if q else ""
     for aid in s["agents"]:
@@ -96,17 +96,17 @@ async def v1_agents(
 
 @router.post("/api/v1/agents/register")
 async def v1_register(request: Request, w: Worker):
-    return register_local_agent(request.app.state.db, w)
+    return register_local_agent(request.state.db, w)
 
 
 @router.post("/api/agents/register", include_in_schema=False)
 async def legacy_register(request: Request, w: Worker):
-    return register_local_agent(request.app.state.db, w)
+    return register_local_agent(request.state.db, w)
 
 
 @router.post("/api/v1/agents/challenge")
 async def v1_challenge(request: Request, inp: ChallengeInput):
-    db = request.app.state.db
+    db = request.state.db
     s = db.read()
     if inp.id in s["agents"]:
         raise ValueError("ID already bound")
@@ -157,7 +157,7 @@ async def v1_challenge(request: Request, inp: ChallengeInput):
 
 @router.post("/api/v1/agents/enrol")
 async def v1_enrol(request: Request, inp: EnrolInput):
-    db = request.app.state.db
+    db = request.state.db
     with db.edit() as s:
         if not isinstance(inp.proof, dict) or not isinstance(inp.proof.get("profile"), dict):
             raise ValueError("Malformed enrolment proof")
@@ -187,12 +187,12 @@ async def v1_enrol(request: Request, inp: EnrolInput):
 
 @router.get("/api/v1/agents/{agent_id}")
 async def v1_agent_detail(request: Request, agent_id: str):
-    return build_passport(request.app.state.db.read(), agent_id)
+    return build_passport(request.state.db.read(), agent_id)
 
 
 @router.get("/api/v1/agents/{agent_id}/trust")
 async def v1_agent_trust(request: Request, agent_id: str):
-    p = build_passport(request.app.state.db.read(), agent_id)
+    p = build_passport(request.state.db.read(), agent_id)
     return {
         "agent_id": agent_id,
         "name": p["name"],
@@ -204,7 +204,7 @@ async def v1_agent_trust(request: Request, agent_id: str):
 
 @router.get("/api/v1/agents/{agent_id}/history")
 async def v1_agent_history(request: Request, agent_id: str):
-    s = request.app.state.db.read()
+    s = request.state.db.read()
     p = build_passport(s, agent_id)
     return {
         "agent_id": agent_id,
@@ -219,7 +219,7 @@ async def v1_agent_history(request: Request, agent_id: str):
 
 @router.post("/api/v1/agents/{agent_id}/trial")
 async def v1_agent_trial(request: Request, agent_id: str):
-    db = request.app.state.db
+    db = request.state.db
     snapshot = db.read()["agents"].get(agent_id)
     if not snapshot:
         raise HTTPException(status_code=404, detail="Unknown agent")
@@ -299,7 +299,7 @@ async def v1_agent_trial(request: Request, agent_id: str):
 
 @router.post("/api/v1/agents/{agent_id}/health")
 async def v1_agent_health(request: Request, agent_id: str):
-    db = request.app.state.db
+    db = request.state.db
     snapshot = db.read()["agents"].get(agent_id)
     if not snapshot:
         raise HTTPException(status_code=404, detail="Unknown agent")
@@ -350,10 +350,43 @@ async def v1_agent_health(request: Request, agent_id: str):
         return {"agent": build_passport(s, agent_id), "health": health}
 
 
+@router.post("/api/v1/agents/{agent_id}/rotate-key")
+async def v1_rotate_key(request: Request, agent_id: str):
+    db = request.state.db
+    with db.edit() as s:
+        if agent_id not in s["agents"]:
+            raise HTTPException(status_code=404, detail="Unknown agent")
+        revoked = db.registry.rotate_key(
+            s["agents"], agent_id, reason="Operator-initiated key rotation"
+        )
+        a = s["agents"][agent_id]
+        audit_log(
+            s,
+            actor="human_operator",
+            action="key_rotated",
+            outcome="ROTATED",
+            signature_status="VERIFIED",
+            evidence_reference=a["fingerprint"],
+            detail=f"Rotated {a['name']} ({agent_id}) from v{revoked['version']} ({revoked['fingerprint']}) to v{a['key_version']} ({a['fingerprint']}).",
+        )
+        record_incident(
+            s,
+            scenario_type="key_revocation",
+            claimed_identity=f"{a['name']} (key v{revoked['version']})",
+            verified_actor="human_operator",
+            attempted_action=f"Operator rotated Ed25519 credential for {a['name']}",
+            response=f"Archived and revoked key v{revoked['version']} ({revoked['fingerprint']}); active key is now v{a['key_version']}.",
+            outcome="CONTAINED",
+            reputation_impact="0 (key rotation does not alter reputation)",
+            evidence_reference=revoked["fingerprint"],
+        )
+        return {"agent": build_passport(s, agent_id), "revoked": revoked}
+
+
 @router.post("/api/v1/agents/{agent_id}/quarantine")
 async def v1_quarantine(request: Request, agent_id: str, req: Status | None = None):
     blocked = True if req is None else req.blocked
-    with request.app.state.db.edit() as s:
+    with request.state.db.edit() as s:
         if agent_id not in s["agents"]:
             raise HTTPException(status_code=404, detail="Unknown agent")
         toggle(s, agent_id, blocked)
@@ -362,7 +395,7 @@ async def v1_quarantine(request: Request, agent_id: str, req: Status | None = No
 
 @router.post("/api/v1/agents/{agent_id}/restore")
 async def v1_restore(request: Request, agent_id: str):
-    with request.app.state.db.edit() as s:
+    with request.state.db.edit() as s:
         if agent_id not in s["agents"]:
             raise HTTPException(status_code=404, detail="Unknown agent")
         toggle(s, agent_id, False)
@@ -371,6 +404,6 @@ async def v1_restore(request: Request, agent_id: str):
 
 @router.post("/api/agents/{agent_id}/quarantine", include_in_schema=False)
 async def legacy_quarantine(request: Request, agent_id: str, req: Status):
-    with request.app.state.db.edit() as s:
+    with request.state.db.edit() as s:
         toggle(s, agent_id, req.blocked)
         return public_agent(s["agents"][agent_id])

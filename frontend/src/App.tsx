@@ -41,7 +41,7 @@ export default function App() {
   const [authState, setAuthState] = useState<AuthStatus | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const { state, connected, busy, notice, setNotice, refresh, runAction, reset } =
+  const { state, connected, liveMode, busy, notice, setNotice, refresh, runAction, reset } =
     useRelayState(Boolean(authState?.authenticated));
   const [route, setRoute] = useState<RouteId>(readHashRoute);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export default function App() {
   };
 
   const handleRunScenario = (
-    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
   ) => {
     runAction(async () => {
       const res = await api.runScenario(name);
@@ -132,7 +132,7 @@ export default function App() {
   };
 
   const handleRunScenarioStay = (
-    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
   ) => {
     runAction(async () => {
       const res = await api.runScenario(name);
@@ -199,6 +199,21 @@ export default function App() {
     }
   };
 
+  const handleGuestDemo = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const status = await api.startGuestDemo();
+      setAuthState(status);
+      setAuthError(null);
+      await refresh(true);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Could not start guest demo.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       const status = await api.logout();
@@ -220,9 +235,11 @@ export default function App() {
       <LoginPage
         username={authState.username || "operator"}
         demoMode={authState.demo_mode}
+        publicDemoMode={Boolean(authState.public_demo_mode)}
         busy={authBusy}
         error={authError}
         onLogin={handleLogin}
+        onGuestDemo={handleGuestDemo}
       />
     );
   }
@@ -233,6 +250,8 @@ export default function App() {
       onNavigate={navigate}
       state={state}
       connected={connected}
+      liveMode={liveMode}
+      guestSession={Boolean(authState.guest_session)}
       busy={busy}
       notice={notice}
       onDismissNotice={() => setNotice(null)}

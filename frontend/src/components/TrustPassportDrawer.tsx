@@ -131,6 +131,20 @@ export function TrustPassportDrawer({
                     <Row label="Agent ID" value={passport.id} mono />
                     <Row label="Approved Owner" value={`${passport.owner} (simulated)`} />
                     <Row label="Key Fingerprint" value={passport.fingerprint} mono />
+                    <Row label="Key Version" value={`v${passport.key_version ?? 1}`} mono />
+                    {passport.revoked_keys && passport.revoked_keys.length > 0 && (
+                      <Row
+                        label="Revoked Keys"
+                        value={passport.revoked_keys.map((k) => `v${k.version} (${k.fingerprint.slice(0, 8)})`).join(", ")}
+                        mono
+                      />
+                    )}
+                    {passport.probation_capabilities && passport.probation_capabilities.length > 0 && (
+                      <Row
+                        label="Probation"
+                        value={passport.probation_capabilities.join(", ")}
+                      />
+                    )}
                     <Row label="Endpoint" value={passport.endpoint} mono />
                     {passport.external_endpoint && (
                       <>
@@ -351,7 +365,36 @@ export function TrustPassportDrawer({
                     </div>
                   )}
 
-                  <div className="pt-3 border-t border-[#E4E7EC] flex items-center gap-3">
+                  <div className="pt-3 border-t border-[#E4E7EC] flex flex-wrap items-center gap-2.5">
+                    {!passport.external_endpoint && (
+                      <button
+                        type="button"
+                        disabled={extBusy}
+                        onClick={async () => {
+                          setExtBusy(true);
+                          setExtMsg(null);
+                          try {
+                            const res = await api.rotateAgentKey(passport.id);
+                            setPassport(res.agent);
+                            setExtMsg({
+                              text: `Rotated to v${res.agent.key_version}; revoked v${res.revoked.version}.`,
+                              ok: true,
+                            });
+                            onRefreshState?.();
+                          } catch (e) {
+                            setExtMsg({
+                              text: e instanceof Error ? e.message : "Key rotation failed",
+                              ok: false,
+                            });
+                          } finally {
+                            setExtBusy(false);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-45"
+                      >
+                        Rotate Key
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -374,6 +417,11 @@ export function TrustPassportDrawer({
                       Quarantining stops active tasks using this agent.
                     </span>
                   </div>
+                  {extMsg && !passport.external_endpoint && (
+                    <p className={`text-[11.5px] font-medium ${extMsg.ok ? "text-emerald-800" : "text-red-700"}`}>
+                      {extMsg.text}
+                    </p>
+                  )}
                 </>
               )}
             </div>

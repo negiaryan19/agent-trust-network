@@ -195,6 +195,12 @@ The verifier runs 10 checks (`bundle_structure`, `no_private_material`, `network
 
 ---
 
+- **Attack 4 — Collusion & Rubber-Stamp** (`POST /api/v1/scenarios/collusion`): Two legitimate approved agents sharing an owner (`Guild Alpha`) mutually praise (`+0` pts) and rubber-stamp `Lab A @ 09:00`; Relay's independent deterministic audit catches `BK-17`, flags `HIGH` collusion risk (owner diversity `0.5`), and discloses the residual subjective-task limit.
+- **Attack 5 — Late Cheating & Key Rotation** (`POST /api/v1/scenarios/late-cheat`): `Shift Scheduler` earns `+5` (`80 -> 85`), cheats (`85 -> 55` on `schedule` only, `review` unchanged at `60`), enters capability probation, recovers via `Planner`, rotates Ed25519 keys (`v1 -> v2`), and rejects messages signed with revoked `v1`.
+- **Public Demo Isolation** (`RELAY_PUBLIC_DEMO_MODE=true`): Enables signed per-visitor guest SQLite sandboxes, TTL cleanup, rate limits, and reverse-proxy HTTPS configuration (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
+---
+
 ## Reusing Relay Beyond Schools
 
 The core agent network (`identity/`, `core/discovery.py`, `core/trust_engine.py`, `core/orchestrator.py`, `scenarios/`) has zero school-specific logic. To adapt Relay to another domain (e.g., **IT Helpdesk Triage** or **Clinic Room Booking**):

@@ -31,6 +31,15 @@ export interface AgentProfile {
   health_ok?: boolean;
   health_checked_at?: string | null;
   external_unavailable_reason?: string | null;
+  key_version?: number;
+  revoked_keys?: Array<{
+    version: number;
+    public_key: string;
+    fingerprint: string;
+    revoked_at: string;
+    reason: string;
+  }>;
+  probation_capabilities?: string[];
   trial_evidence?: {
     passed: boolean;
     capability: string;
@@ -295,6 +304,9 @@ export interface JudgeScorecard {
   signature_breakdown: string;
   attacks_contained: number;
   attacks_total: number;
+  advanced_contained?: number;
+  advanced_total?: number;
+  total_attacks_contained?: number;
   blocked_incidents: number;
   fake_trust_gained: number;
   recovery_attempts: number;
@@ -323,6 +335,12 @@ export interface JudgeStatus {
   bad_task_id: string | null;
   bad_task_status: string | null;
   steps: JudgeStep[];
+  advanced_attacks?: {
+    collusion: Record<string, any> | null;
+    late_cheat: Record<string, any> | null;
+    contained: number;
+    total: number;
+  };
   scorecard: JudgeScorecard;
 }
 

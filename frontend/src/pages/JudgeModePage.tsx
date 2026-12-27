@@ -43,7 +43,7 @@ export function JudgeModePage({
   onOpenReject: (taskId: string) => void;
   onStopTask: (taskId: string) => void;
   onRunScenarioStay: (
-    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
   ) => void;
   onDownloadEvidence: () => Promise<void>;
   onOpenTask: (taskId: string) => void;
@@ -650,6 +650,58 @@ export function JudgeModePage({
             </article>
           );
         })}
+      </section>
+      {/* Bonus Advanced Attacks (Phase 4) */}
+      <section aria-label="Advanced attacks" className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-[15px] font-bold text-[#101828]">
+              Bonus Adversarial Checks (Attacks 4 &amp; 5)
+            </h3>
+            <p className="text-xs text-[#667085]">
+              Beyond the three mandatory attacks: test coordinated collusion and late cheating with Ed25519 key rotation &amp; revocation.
+            </p>
+          </div>
+          <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full">
+            {judge.advanced_attacks?.contained ?? 0}/{judge.advanced_attacks?.total ?? 2} contained
+          </span>
+        </div>
+        <div className="grid md:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#FAFBFD] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-sm text-[#101828]">Attack 4 · Collusion</strong>
+              <StatusBadge status={judge.advanced_attacks?.collusion?.outcome || "READY"} />
+            </div>
+            <p className="text-xs text-[#475467]">
+              Two approved agents share owner <em>Guild Alpha</em>, praise each other (+0), and try to rubber-stamp BK-17.
+            </p>
+            <button
+              type="button"
+              disabled={Boolean(activeTask) || busy}
+              onClick={() => onRunScenarioStay("collusion")}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Collusion Attack
+            </button>
+          </div>
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#FAFBFD] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-sm text-[#101828]">Attack 5 · Late Cheat &amp; Key Rotation</strong>
+              <StatusBadge status={judge.advanced_attacks?.late_cheat?.outcome || "READY"} />
+            </div>
+            <p className="text-xs text-[#475467]">
+              Earns +5, cheats (-30 on <code>schedule</code> only), rotates key <code>v1 → v2</code>, rejects revoked <code>v1</code> signatures.
+            </p>
+            <button
+              type="button"
+              disabled={Boolean(activeTask) || busy || Boolean(judge.advanced_attacks?.late_cheat)}
+              onClick={() => onRunScenarioStay("late-cheat")}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Late Cheat + Rotate
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   );

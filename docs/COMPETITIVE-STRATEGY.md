@@ -62,11 +62,11 @@ Several public entries use a school quiz or marks task. Relay should avoid being
 
 | Priority | Deliverable | Why it matters | Definition of done |
 |---|---|---|---|
-| P0 | Hosted demo + short video | Removes the largest presentation disadvantage | Public URL works on phone and desktop; each visitor gets a resettable synthetic session; video is under four minutes |
+| P0 | Hosted demo + short video | Removes the largest presentation disadvantage | **Prepared locally (Phase 6)** — signed per-visitor guest sandboxes, TTL cleanup, rate limits, healthcheck, and [DEPLOYMENT.md](DEPLOYMENT.md). Public hosting & video remain manual steps. |
 | P0 | Judge Mode | Makes the strongest evidence impossible to miss | **Done (Phase 1)** — guided 9-step persisted walkthrough, human-approval gates, fresh reset, and sanitized JSON export (Phase 3 manifest signing pending) |
 | P0 | Real external agent | Converts external enrolment from a profile feature into actual interoperability | **Done (Phase 2)** — `/.well-known/agent-card.json`, strict HTTP/SSRF protocol, capability trial, health check, `examples/external_agent/agent.py`, timeout fallback, and quarantine/stop |
 | P1 | Signed evidence verifier | Turns UI claims into portable proof | **Done (Phase 3)** — network Ed25519 manifest signing, canonical SHA-256 payload digest, offline `scripts/verify_evidence.py` (10 checks), and tamper tests |
-| P1 | Collusion + late-cheat attacks | Moves beyond the mandatory baseline | Reproducible scenarios, honest result, trust impact, tests, and UI evidence |
+| P1 | Collusion + late-cheat attacks | Moves beyond the mandatory baseline | **Done (Phase 4)** — Attack 4 (collusion + owner diversity + residual limit) and Attack 5 (late cheat + capability probation + Ed25519 key rotation & revoked-key rejection) |
 | P1 | Competition scorecard | Gives judges measurable outcomes | **Done (Phase 1)** — verified identities, signatures checked, attacks contained, fake trust gained, recovery metrics, human decisions, and export status |
 | P2 | Second domain adapter | Proves the architecture is reusable | Same core runs an IT triage scenario with only domain data and handlers changed |
 

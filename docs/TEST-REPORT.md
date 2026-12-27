@@ -1,5 +1,16 @@
 # Review and validation report
 
+## Phases 4, 5 & 6 — Advanced Attacks, Live SSE & Public Demo Readiness
+
+- **110 pytest cases passed** (`103` prior + `7` new tests across `tests/test_advanced_attacks.py` and `tests/test_public_demo_and_sse.py`):
+  - **Attack 4 (Collusion):** two legitimate approved identities sharing owner `Guild Alpha`, mutual praise `+0`, independent audit catches `BK-17`, `owner_diversity == 0.5`, `risk_level == "HIGH"`, honest residual limitation included.
+  - **Attack 5 (Late Cheat & Key Rotation):** earns `+5` (`80 → 85`), cheats (`85 → 55`), unrelated `review` score untouched (`60`), `schedule` placed in `probation_capabilities` and excluded by discovery, recovers via `Planner` (`Lab B @ 09:00`), rotates Ed25519 key `v1 → v2`, rejects `v1`-signed messages (`"Revoked credential (old key version v1)"`), and rotated-session evidence bundle still passes offline `scripts/verify_evidence.py` (`10/10`).
+  - **Manual key rotation:** `POST /api/v1/agents/planner/rotate-key` revokes `v1` and rejects old-key envelopes.
+  - **Phase 5 SSE:** `GET /api/v1/stream` emits `text/event-stream` `event: state` JSON notifications; frontend prefers `EventSource` with automatic polling fallback.
+  - **Phase 6 Guest Isolation:** `RELAY_PUBLIC_DEMO_MODE=true` isolates `guest_a`, `guest_b`, and primary operator SQLite sandboxes; tampered cookies return `401`; disabled by default (`403`); TTL cleanup deletes expired directories; rate limit returns `429`; `X-Forwarded-Proto: https` marks cookies `Secure` when `RELAY_TRUST_PROXY_HEADERS=true`.
+- **Docker Compose config:** validated (`docker compose config --quiet`); image not built/deployed in this session.
+- **Public hosting:** prepared locally (see [DEPLOYMENT.md](DEPLOYMENT.md)); deployment itself requires manual host credentials and explicit approval.
+
 ## Phase 3 — Signed Evidence Bundle & Offline Verifier
 
 - **103 pytest cases passed** (`100` prior + `3` new tests in `tests/test_evidence_bundle.py`): full 10/10 offline CLI pass on a rich session (normal task, impersonation, fake/valid reviews, bad-work recovery), wrong `--expected-fingerprint` failure (exit non-zero), exact 1-byte payload tamper failure, altered trust score failure (both raw and re-signed manifest), replayed artifact detection, replaced manifest & artifact signatures, private-key-material leak detection, and broken recovery-chain detection.

@@ -12,7 +12,7 @@ router = APIRouter(tags=["discovery"])
 
 @router.post("/api/v1/discovery/search")
 async def v1_discovery_search(request: Request, q: DiscoveryQuery):
-    s = request.app.state.db.read()
+    s = request.state.db.read()
     winner, rows = discover(
         s["agents"],
         q.required_capability,

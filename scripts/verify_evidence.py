@@ -68,6 +68,17 @@ def verify_sig(public_hex: str, body: object, signature: str) -> bool:
         return False
 
 
+def _valid_for_agent_history(agent: dict, body: object, sig: str, key_version: int | None = None) -> bool:
+    if verify_sig(agent["public"], body, sig):
+        return True
+    # Pre-rotation artifacts signed under an archived key version remain historically verifiable.
+    if key_version is not None:
+        for rev in agent.get("revoked_keys", []):
+            if rev.get("version") == key_version and verify_sig(rev.get("public_key", ""), body, sig):
+                return True
+    return False
+
+
 def _scan_secrets(obj: object, path: str = "$") -> list[str]:
     issues: list[str] = []
     if isinstance(obj, dict):
@@ -245,7 +256,7 @@ def verify_bundle(bundle: object, expected_fingerprint: str | None = None) -> li
             if body.get("task") != tid:
                 art_issues.append(f"msg {str(msg_id)[:8]}: task binding mismatch")
                 continue
-            if not verify_sig(agents[actor]["public"], body, sig):
+            if not _valid_for_agent_history(agents[actor], body, sig, env.get("key_version")):
                 art_issues.append(f"msg {str(msg_id)[:8]} ({actor}): invalid Ed25519 signature")
 
     seen_reviews: set[tuple[str, str]] = set()

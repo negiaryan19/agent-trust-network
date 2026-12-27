@@ -25,6 +25,8 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 | Loopback & Browser Hardening | `backend/app/main.py` (`TrustedHostMiddleware`, Origin check, CSP, `nosniff`, `no-store`) + React escaping | CSRF, host header attacks, XSS |
 | Operator Authentication | `backend/app/auth.py`, `backend/app/routes/auth.py` | Unauthenticated access to workspace state and control endpoints |
 | Signed Evidence Bundle & Offline Verifier | `backend/app/services/reporting.py`, `backend/app/identity/key_manager.py`, `scripts/verify_evidence.py` | Tampered payload (1-byte), forged manifest/artifact/enrolment signatures, replayed message IDs, altered trust scores, secret leaks, broken recovery chains |
+| Key Versioning, Rotation & Probation | `backend/app/identity/registration.py`, `core/verification.py`, `core/discovery.py` | Compromised old keys (`Revoked credential`), cross-capability contamination during probation |
+| Guest Isolation & Rate Limiting | `backend/app/session_manager.py`, `backend/app/rate_limit.py`, `backend/app/main.py` | Cross-visitor state leaks, tampered cookies, login/reset/scenario/enrolment abuse |
 | Strict Request Validation | `backend/app/schemas/*.py` (Pydantic `extra="forbid"`) + non-Monday / evening-PM guards | Mass-assignment of scores, invalid days or AM/PM mismatches |
 | A2A discovery & external HTTP protocol | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py` | SSRF, redirects, oversized responses, forbidden command/tool keys, expired timestamps, untried/unhealthy remote agents, timeout/disconnect recovery |
 

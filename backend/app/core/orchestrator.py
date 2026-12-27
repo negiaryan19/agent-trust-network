@@ -142,11 +142,11 @@ def dispatch(state: dict, t: dict):
     return assignment, a["handler"], payload
 
 
-def execute(registry, job) -> dict:
+def execute(registry, job, *, key_id: str | None = None) -> dict:
     assignment, handler, payload = job
     output = work(handler, payload)
     body = {**assignment, "output": output}
-    return {"body": body, "signature": sign(registry.key(body["actor"]), body)}
+    return {"body": body, "signature": sign(registry.key(key_id or body["actor"]), body)}
 
 
 def record_external_failure(
@@ -262,7 +262,12 @@ def receive(state: dict, t: dict, env: dict) -> bool:
         )
         return False
     body = env["body"]
-    env_stored = {**env, "received_at": now_iso()}
+    agent_rec = state["agents"][body["actor"]]
+    env_stored = {
+        **env,
+        "received_at": now_iso(),
+        "key_version": int(agent_rec.get("key_version", 1)),
+    }
     state["seen"].append(body["message"])
     t["artifacts"].append(env_stored)
     t["assignment"] = None
