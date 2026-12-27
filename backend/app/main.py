@@ -1,6 +1,8 @@
 """FastAPI application factory for Relay (serves REST API + built React SPA)."""
 
 import asyncio
+import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -9,16 +11,36 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .ai.provider import get_ai_status
+from .auth import AuthManager, SESSION_COOKIE
 from .config import FRONTEND_DIST_DIR, get_relay_home
-from .core.orchestrator import dispatch, execute, get_task, receive, start
+from .core.orchestrator import decide, dispatch, execute, receive, start
 from .database import Store
-from .routes import agents, approvals, audit, discovery, scenarios, tasks
+from .routes import agents, approvals, audit, auth, discovery, judge, reference, scenarios, tasks
 from .schemas.tasks import Job
-from .services.event_service import event
+from .services.event_service import audit_log, event, now_iso
 
 
-def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
+def create_app(
+    home: Path | str | None = None,
+    delay: float = 0.95,
+    auth_required: bool | None = None,
+) -> FastAPI:
     db = Store(get_relay_home(home))
+    operator_auth = AuthManager(enabled=(home is None) if auth_required is None else auth_required)
+    workers: set[asyncio.Task] = set()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        pending = list(workers)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+        with db.edit() as s:
+            for task in s["tasks"]:
+                if task["status"] == "RUNNING":
+                    decide(s, task, "stop", "Server shutting down")
+
     app = FastAPI(
         title="Relay · Social Network for AI Agents",
         description=(
@@ -27,12 +49,26 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
             "evidence-based reputation, automatic recovery, and human control."
         ),
         version="2.0.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
     )
     app.state.db = db
+    app.state.auth = operator_auth
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     )
-    workers: set[asyncio.Task] = set()
+
+    def fail_run(tid: str, exc: Exception):
+        with db.edit() as s:
+            for t in s["tasks"]:
+                if t["id"] == tid and t["status"] == "RUNNING":
+                    t["status"] = "FAILED"
+                    t["assignment"] = None
+                    t["updated_at"] = now_iso()
+                    event(t, "Run interrupted", type(exc).__name__, "warn")
+                    audit_log(s, actor="system", action="run_failed", outcome="FAILED",
+                              task_id=tid, detail=type(exc).__name__)
 
     @app.middleware("http")
     async def local(request: Request, call_next):
@@ -42,8 +78,22 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
             None,
             "http://" + host,
         ):
-            return JSONResponse({"detail": "Local operator only."}, 403)
-        response = await call_next(request)
+            response = JSONResponse({"detail": "Local operator only."}, 403)
+        elif (
+            operator_auth.enabled
+            and request.url.path.startswith("/api/")
+            and request.url.path
+            not in {
+                "/api/v1/auth/status",
+                "/api/v1/auth/login",
+                "/api/v1/auth/logout",
+                "/api/v1/health",
+            }
+            and not operator_auth.is_authenticated(request.cookies.get(SESSION_COOKIE))
+        ):
+            response = JSONResponse({"detail": "Authentication required."}, 401)
+        else:
+            response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
@@ -58,7 +108,11 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
 
     async def advance(tid: str, automatic: bool) -> bool:
         with db.edit() as s:
-            t = get_task(s, tid)
+            t = next((t for t in s["tasks"] if t["id"] == tid), None)
+            if t is None and automatic:
+                return False
+            if t is None:
+                raise ValueError("Unknown task")
             if automatic == t["manual"]:
                 raise ValueError("Wrong run mode.")
             job = dispatch(s, t)
@@ -67,15 +121,23 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
         if automatic:
             await asyncio.sleep(delay)
         with db.edit() as s:
-            t = get_task(s, tid)
-            if t["status"] != "RUNNING" or t["assignment"] != job[0]:
+            t = next((t for t in s["tasks"] if t["id"] == tid), None)
+            if t is None or t["status"] != "RUNNING" or t["assignment"] != job[0]:
                 return False
-        env = await asyncio.to_thread(execute, db.registry, job)
+        try:
+            env = await asyncio.to_thread(execute, db.registry, job)
+        except Exception as exc:
+            fail_run(tid, exc)
+            raise
         with db.edit() as s:
-            t = get_task(s, tid)
+            t = next((t for t in s["tasks"] if t["id"] == tid), None)
+            if t is None:
+                return False
             ok = receive(s, t, env)
             if not ok and t["status"] == "RUNNING":
                 t["status"] = "FAILED"
+                t["assignment"] = None
+                t["updated_at"] = now_iso()
             return t["status"] == "RUNNING"
 
     async def drive(tid: str):
@@ -83,12 +145,8 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
             while await advance(tid, True):
                 await asyncio.sleep(delay / 2)
         except Exception as exc:
-            with db.edit() as s:
-                for t in s["tasks"]:
-                    if t["id"] == tid and t["status"] == "RUNNING":
-                        t["status"] = "FAILED"
-                        event(t, "Run interrupted", type(exc).__name__, "warn")
-            raise
+            fail_run(tid, exc)
+            logging.getLogger(__name__).exception("Task %s failed", tid)
 
     def launch(req: Job, bad: bool = False, ai_info=None):
         with db.edit() as s:
@@ -109,11 +167,14 @@ def create_app(home: Path | str | None = None, delay: float = 0.95) -> FastAPI:
     app.state.launch = launch
 
     app.include_router(audit.router)
+    app.include_router(auth.router)
     app.include_router(agents.router)
     app.include_router(discovery.router)
     app.include_router(tasks.router)
     app.include_router(approvals.router)
     app.include_router(scenarios.router)
+    app.include_router(judge.router)
+    app.include_router(reference.router)
 
     assets_dir = FRONTEND_DIST_DIR / "assets"
     if assets_dir.exists():

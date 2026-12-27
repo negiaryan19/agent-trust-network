@@ -3,9 +3,11 @@
 from fastapi import HTTPException
 
 from ..ai.provider import get_ai_status
+from ..core.discovery import discover
 from ..core.policy import MAX_RETRIES, MIN_SCORE, PENALTY, REWARD, TOOLS
 from ..identity.authorization import public_agent
 from .event_service import ensure_defaults
+from .judge_service import build_judge_status
 from .scheduling import DATA
 
 
@@ -141,11 +143,8 @@ def build_dashboard(state: dict) -> dict:
         },
         "network_health": (
             "Healthy"
-            if all(
-                not a.get("quarantined")
-                for a in agents
-                if a.get("handler") == "auditor"
-            )
+            if all(discover(state["agents"], capability, [], False)[0]
+                   for capability in ("interpret", "schedule", "verify"))
             else "Degraded"
         ),
         "recent_trust_events": state.get("trust_events", [])[:8],
@@ -180,4 +179,5 @@ def enrich_state(raw_state: dict) -> dict:
             "tools": TOOLS,
         },
         "dashboard": build_dashboard(s),
+        "judge": build_judge_status(s),
     }

@@ -2,9 +2,18 @@ import type {
   AgentPassport,
   AgentProfile,
   DiscoveryCandidate,
+  JudgeStatus,
   RelayState,
   RelayTask,
 } from "../types/relay";
+
+export interface AuthStatus {
+  enabled: boolean;
+  authenticated: boolean;
+  username: string | null;
+  demo_mode: boolean;
+  session_hours: number;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(path, init);
@@ -17,6 +26,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         : Array.isArray(detail)
           ? detail[0]?.msg || "Validation failed"
           : "Request failed";
+    if (
+      resp.status === 401 &&
+      path !== "/api/v1/auth/login" &&
+      path !== "/api/v1/auth/status"
+    ) {
+      window.dispatchEvent(new CustomEvent("relay:unauthorized"));
+    }
     throw new Error(msg);
   }
   return data as T;
@@ -31,6 +47,10 @@ function post<T>(path: string, body: unknown = {}): Promise<T> {
 }
 
 export const api = {
+  authStatus: () => request<AuthStatus>("/api/v1/auth/status"),
+  login: (username: string, password: string) =>
+    post<AuthStatus>("/api/v1/auth/login", { username, password }),
+  logout: () => post<AuthStatus>("/api/v1/auth/logout"),
   getState: () => request<RelayState>("/api/state"),
   getPassport: (agentId: string) =>
     request<AgentPassport>(`/api/v1/agents/${encodeURIComponent(agentId)}`),
@@ -95,5 +115,9 @@ export const api = {
       candidates: DiscoveryCandidate[];
       ranking_rule: string;
     }>("/api/v1/discovery/search", body),
+  getJudgeStatus: () => request<JudgeStatus>("/api/v1/judge"),
+  recordJudgeInspect: (agentId: string) =>
+    post<JudgeStatus>("/api/v1/judge/inspect", { agent_id: agentId }),
+  recordJudgeExport: () => post<JudgeStatus>("/api/v1/judge/evidence-export"),
   freshSession: () => post<{ id: string }>("/api/v1/sessions"),
 };
