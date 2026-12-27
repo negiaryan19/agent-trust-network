@@ -64,7 +64,7 @@ Several public entries use a school quiz or marks task. Relay should avoid being
 |---|---|---|---|
 | P0 | Hosted demo + short video | Removes the largest presentation disadvantage | Public URL works on phone and desktop; each visitor gets a resettable synthetic session; video is under four minutes |
 | P0 | Judge Mode | Makes the strongest evidence impossible to miss | **Done (Phase 1)** — guided 9-step persisted walkthrough, human-approval gates, fresh reset, and sanitized JSON export (Phase 3 manifest signing pending) |
-| P0 | Real external agent | Converts external enrolment from a profile feature into actual interoperability | Separate process joins, is discovered, completes one signed step, and can be stopped or quarantined |
+| P0 | Real external agent | Converts external enrolment from a profile feature into actual interoperability | **Done (Phase 2)** — `/.well-known/agent-card.json`, strict HTTP/SSRF protocol, capability trial, health check, `examples/external_agent/agent.py`, timeout fallback, and quarantine/stop |
 | P1 | Signed evidence verifier | Turns UI claims into portable proof | Download plus one-command verification produces a clear pass/fail report and detects one-byte tampering |
 | P1 | Collusion + late-cheat attacks | Moves beyond the mandatory baseline | Reproducible scenarios, honest result, trust impact, tests, and UI evidence |
 | P1 | Competition scorecard | Gives judges measurable outcomes | **Done (Phase 1)** — verified identities, signatures checked, attacks contained, fake trust gained, recovery metrics, human decisions, and export status |

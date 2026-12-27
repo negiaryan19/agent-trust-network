@@ -11,7 +11,7 @@ from ..services.event_service import (
     uid,
 )
 from .discovery import discover
-from .policy import MIN_SCORE, PENALTY, REWARD, TOOLS
+from .policy import MAX_RETRIES, MIN_SCORE, PENALTY, REWARD, TOOLS
 from .recovery import schedule_recovery
 from .state_machine import ACTIVE_STATES, has_active_task
 from .trust_engine import update_trust
@@ -113,6 +113,8 @@ def dispatch(state: dict, t: dict):
         "input": digest(payload),
         "message": uid(),
     }
+    if a.get("external_endpoint"):
+        assignment["issued_at"] = now_iso()
     t["assignment"] = assignment
     t["updated_at"] = now_iso()
     event(
@@ -145,6 +147,96 @@ def execute(registry, job) -> dict:
     output = work(handler, payload)
     body = {**assignment, "output": output}
     return {"body": body, "signature": sign(registry.key(body["actor"]), body)}
+
+
+def record_external_failure(
+    state: dict,
+    t: dict,
+    assignment: dict,
+    err_message: str,
+    err_code: str,
+    *,
+    recover: bool,
+) -> bool:
+    """Record external execution failure, mark agent unavailable, and optionally recover."""
+    ensure_defaults(state)
+    actor = assignment["actor"]
+    a = state["agents"].get(actor)
+    name = a["name"] if a else actor
+    t["blocked"].append(actor)
+    t["assignment"] = None
+    t["updated_at"] = now_iso()
+
+    if a:
+        if recover:
+            a["health_ok"] = False
+            a["health_checked_at"] = now_iso()
+            a["external_unavailable_reason"] = err_message
+        a["failed_tasks"] = a.get("failed_tasks", 0) + 1
+        a.setdefault("security_events", []).append(
+            {
+                "type": "external_unavailable" if recover else "external_protocol_violation",
+                "task_id": t["id"],
+                "code": err_code,
+                "detail": err_message,
+                "time": now_iso(),
+            }
+        )
+
+    event(
+        t,
+        f"{name} unavailable" if recover else f"{name} response rejected",
+        err_message,
+        "warn",
+        {"actor": actor, "code": err_code, "message": assignment["message"]},
+    )
+    record_incident(
+        state,
+        scenario_type="external_timeout" if recover else "external_protocol_violation",
+        claimed_identity=name,
+        verified_actor=actor,
+        attempted_action=f"Remote '{assignment['step']}' execution on task {t['id'][:8]}",
+        response=(
+            f"Marked temporarily unavailable ({err_code}); excluding from task retry"
+            if recover
+            else f"Rejected remote response ({err_code}): {err_message}"
+        ),
+        outcome="UNAVAILABLE_FALLBACK" if recover else "BLOCKED",
+        reputation_impact="0 (no score penalty on transport timeout)" if recover else "0 (response discarded)",
+        evidence_reference=assignment["message"],
+    )
+    audit_log(
+        state,
+        actor=actor,
+        action="external_execution_failed",
+        outcome="UNAVAILABLE" if recover else "REJECTED",
+        task_id=t["id"],
+        permission=TOOLS[assignment["step"]],
+        signature_status="FAILED" if err_code == "invalid_signature" else "CHECKED",
+        evidence_reference=assignment["message"],
+        detail=err_message,
+    )
+
+    if recover and t["attempt"] <= MAX_RETRIES:
+        t["attempt"] += 1
+        event(
+            t,
+            "Automatic fallback triggered",
+            f"Rediscovering another eligible agent for '{assignment['step']}' (attempt {t['attempt']}).",
+            "info",
+        )
+        audit_log(
+            state,
+            actor="recovery_engine",
+            action="external_fallback_retry",
+            outcome="RETRYING",
+            task_id=t["id"],
+            detail=f"Excluded unavailable external agent {actor}; retrying attempt {t['attempt']}.",
+        )
+        return True
+
+    t["status"] = "FAILED"
+    return False
 
 
 def receive(state: dict, t: dict, env: dict) -> bool:

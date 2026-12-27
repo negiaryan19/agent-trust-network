@@ -27,10 +27,21 @@ def discover(
         )
         is_approved = bool(a["approved"])
         not_quarantined = not a["quarantined"]
-        is_external_unconnected = bool(a.get("external_key"))
+        is_external = bool(a.get("external_key"))
+        has_endpoint = bool(a.get("external_endpoint"))
+        trial_passed = bool(a.get("trial_passed"))
+        health_ok = bool(a.get("health_ok"))
+        external_blocked_reason = None
+        if is_external:
+            if not has_endpoint:
+                external_blocked_reason = "external signing endpoint not connected"
+            elif not trial_passed:
+                external_blocked_reason = "external capability trial not passed"
+            elif not health_ok:
+                external_blocked_reason = "external agent unavailable (health check failed)"
         is_available = (
             bool(a["online"])
-            and not is_external_unconnected
+            and external_blocked_reason is None
             and not (a["handler"] == "fault" and not allow_proxy)
         )
         not_self = uid != exclude_self_of
@@ -47,8 +58,8 @@ def discover(
             reasons.append("unapproved owner")
         if not not_quarantined:
             reasons.append("quarantined")
-        if is_external_unconnected:
-            reasons.append("external signing endpoint not connected")
+        if external_blocked_reason:
+            reasons.append(external_blocked_reason)
         elif not is_available:
             reasons.append("offline for this run")
         if not not_self:

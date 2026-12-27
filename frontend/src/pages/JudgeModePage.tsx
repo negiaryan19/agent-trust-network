@@ -73,7 +73,7 @@ export function JudgeModePage({
         a.approved &&
         a.online &&
         !a.quarantined &&
-        !a.external_key &&
+        (!a.external_key || (a.external_endpoint && a.trial_passed && a.health_ok)) &&
         (a.scores.schedule ?? 0) >= minScore
     )
     .sort(

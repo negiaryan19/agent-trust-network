@@ -64,6 +64,14 @@ export const api = {
     post<AgentPassport>(`/api/v1/agents/${encodeURIComponent(agentId)}/quarantine`, {
       blocked,
     }),
+  runExternalTrial: (agentId: string) =>
+    post<{ agent: AgentPassport; trial: Record<string, any> }>(
+      `/api/v1/agents/${encodeURIComponent(agentId)}/trial`
+    ),
+  checkExternalHealth: (agentId: string) =>
+    post<{ agent: AgentPassport; health: Record<string, any> }>(
+      `/api/v1/agents/${encodeURIComponent(agentId)}/health`
+    ),
   createTask: (body: {
     text: string;
     seats: number;

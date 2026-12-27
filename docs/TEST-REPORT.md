@@ -1,5 +1,17 @@
 # Review and validation report
 
+## Phase 2 — Real External Agent & A2A Discovery
+
+- **100 pytest cases passed** (`86` prior + `14` new cases in `tests/test_external_agent.py`), including:
+  - Public, sanitized A2A Agent Card at `/.well-known/agent-card.json`.
+  - Strict endpoint SSRF validation (9 rejected URL patterns: `file://`, `ftp://`, URL credentials, query/fragment, `..` traversal, disallowed host, `169.254.169.254`, `0.0.0.0`).
+  - Protocol rejections: invalid Ed25519 signature, forbidden `command` field, expired timestamp, mismatched/replayed message ID, oversized response (`> 2048` test limit), and HTTP `302` redirect block.
+  - Real two-OS-process run (`examples/external_agent/agent.py` against `uvicorn` subprocess): discovers Agent Card, enrols via Ed25519 challenge-response, passes callback capability trial, executes a signed task across processes (`Lab B @ 09:00`), earns `+5` trust (`60 → 65`), detects disconnect on `/health` (`502`), detects slow-agent timeout (`--delay 2.5`), and honours quarantine.
+  - Automatic timeout recovery to local `Planner` (`attempt 2`, `external_timeout` incident recorded, `health_ok: false`).
+  - Operator Stop during an in-flight external HTTP request discards the late signed result.
+- **Production frontend build passed** (`tsc -b && vite build`, `0` errors, `0` chunk warnings).
+- **Phases 3–6 not yet implemented:** signed evidence manifest + `scripts/verify_evidence.py`, collusion + late-cheat/key-rotation attacks, SSE streaming, and per-visitor public guest isolation.
+
 ## Phase 1 — Judge Mode addition
 
 - **86 pytest cases passed** (`78` baseline + `4` new Judge Mode cases in `tests/test_judge_mode.py` + `4` CodeRabbit-driven regression checks across `tests/test_auth.py` and `tests/test_regressions.py`) in isolated temporary SQLite directories.

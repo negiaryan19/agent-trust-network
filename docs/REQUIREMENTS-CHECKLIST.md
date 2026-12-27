@@ -4,7 +4,8 @@
 |---|---|---|---|---|
 | Local operator login + protected API + logout | `backend/app/auth.py`, `backend/app/routes/auth.py`, `frontend/src/pages/LoginPage.tsx` | `test_auth.py` | Sign in -> workspace -> sidebar sign out | Done |
 | Phase 1: Guided 9-step Judge Mode + competition scorecard | `backend/app/services/judge_service.py`, `backend/app/routes/judge.py`, `frontend/src/pages/JudgeModePage.tsx` | `test_judge_mode.py`, headless Chrome CDP QA (`ok: true`) | Overview -> `Judge Mode (0/9)` | Done (sanitized JSON export; Phase 3 signing pending) |
-| Phases 2–6 (external HTTP agent, signed manifest verifier, collusion + late-cheat/key-rotation, SSE, guest isolation) | Planned in [COMPETITIVE-STRATEGY.md](COMPETITIVE-STRATEGY.md) | — | — | Not yet implemented |
+| Phase 2: A2A Agent Card + real separate-process external HTTP agent | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py`, `examples/external_agent/agent.py` | `test_external_agent.py` (14 tests incl. live two-process run) | `/.well-known/agent-card.json` + Agent Directory -> Trust Passport | Done |
+| Phases 3–6 (signed manifest verifier, collusion + late-cheat/key-rotation, SSE, guest isolation) | Planned in [COMPETITIVE-STRATEGY.md](COMPETITIVE-STRATEGY.md) | — | — | Not yet implemented |
 | 1. Agent profiles (skills, owner, permissions) | `backend/app/identity/`, `backend/app/routes/agents.py`, `frontend/src/pages/AgentsPage.tsx` | `test_registration.py` | Agent Directory -> Trust Passport | Done |
 | 2. Discovery without human choosing | `backend/app/core/discovery.py`, `backend/app/routes/discovery.py` | `test_discovery.py` | Timeline modal / Live Network Sandbox | Done |
 | 3. Teamwork (3+ legitimate agents on one real task) | `backend/app/agents/`, `backend/app/core/orchestrator.py` | `test_collaboration.py`, `test_api.py` | Overview -> Launch agents | Done |

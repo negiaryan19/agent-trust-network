@@ -23,7 +23,25 @@ export interface AgentProfile {
   approved: boolean;
   quarantined: boolean;
   online: boolean;
+  synthetic_seed?: boolean;
   external_key?: boolean;
+  external_endpoint?: string | null;
+  transport?: "local" | "http_external" | "external_unconnected" | string;
+  trial_passed?: boolean;
+  health_ok?: boolean;
+  health_checked_at?: string | null;
+  external_unavailable_reason?: string | null;
+  trial_evidence?: {
+    passed: boolean;
+    capability: string;
+    checked_at: string;
+    cases: Array<{
+      case: string;
+      passed: boolean;
+      message_id: string;
+      signature_prefix: string;
+    }>;
+  } | null;
   created_at?: string;
   completed_tasks?: number;
   failed_tasks?: number;

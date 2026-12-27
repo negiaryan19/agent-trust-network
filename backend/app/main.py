@@ -13,9 +13,28 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .ai.provider import get_ai_status
 from .auth import AuthManager, SESSION_COOKIE
 from .config import FRONTEND_DIST_DIR, get_relay_home
-from .core.orchestrator import decide, dispatch, execute, receive, start
+from .core.orchestrator import (
+    decide,
+    dispatch,
+    execute,
+    receive,
+    record_external_failure,
+    start,
+)
 from .database import Store
-from .routes import agents, approvals, audit, auth, discovery, judge, reference, scenarios, tasks
+from .identity.external_client import ExternalAgentError, invoke_external_agent
+from .routes import (
+    a2a,
+    agents,
+    approvals,
+    audit,
+    auth,
+    discovery,
+    judge,
+    reference,
+    scenarios,
+    tasks,
+)
 from .schemas.tasks import Job
 from .services.event_service import audit_log, event, now_iso
 
@@ -116,6 +135,7 @@ def create_app(
             if automatic == t["manual"]:
                 raise ValueError("Wrong run mode.")
             job = dispatch(s, t)
+            agent_snapshot = dict(s["agents"][job[0]["actor"]]) if job else None
         if not job:
             return False
         if automatic:
@@ -124,11 +144,31 @@ def create_app(
             t = next((t for t in s["tasks"] if t["id"] == tid), None)
             if t is None or t["status"] != "RUNNING" or t["assignment"] != job[0]:
                 return False
-        try:
-            env = await asyncio.to_thread(execute, db.registry, job)
-        except Exception as exc:
-            fail_run(tid, exc)
-            raise
+        if agent_snapshot and agent_snapshot.get("external_endpoint"):
+            try:
+                env = await asyncio.to_thread(
+                    invoke_external_agent,
+                    agent_snapshot["external_endpoint"],
+                    agent_snapshot["public"],
+                    job[0],
+                    job[2],
+                    kind="task",
+                )
+            except ExternalAgentError as exc:
+                recover = exc.code in ("timeout", "connection_error", "http_error", "unhealthy")
+                with db.edit() as s:
+                    t = next((t for t in s["tasks"] if t["id"] == tid), None)
+                    if t is None or t["status"] != "RUNNING" or t["assignment"] != job[0]:
+                        return False
+                    return record_external_failure(
+                        s, t, job[0], str(exc), exc.code, recover=recover
+                    )
+        else:
+            try:
+                env = await asyncio.to_thread(execute, db.registry, job)
+            except Exception as exc:
+                fail_run(tid, exc)
+                raise
         with db.edit() as s:
             t = next((t for t in s["tasks"] if t["id"] == tid), None)
             if t is None:
@@ -166,6 +206,7 @@ def create_app(
     app.state.advance = advance
     app.state.launch = launch
 
+    app.include_router(a2a.router)
     app.include_router(audit.router)
     app.include_router(auth.router)
     app.include_router(agents.router)

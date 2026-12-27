@@ -428,6 +428,7 @@ export default function App() {
           <TrustPassportDrawer
             agentId={passportId}
             onClose={() => setPassportId(null)}
+            onRefreshState={() => refresh(true)}
             onToggleQuarantine={(id, blocked, name) =>
               runAction(
                 () => api.setQuarantine(id, blocked),
