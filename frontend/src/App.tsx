@@ -224,6 +224,7 @@ export default function App() {
                 navigate("workspace");
               }}
               onNavigate={navigate}
+              onOpenFresh={() => setShowFresh(true)}
               onRefresh={() => refresh(true)}
               onError={(msg) => setNotice({ msg, kind: "error" })}
             />

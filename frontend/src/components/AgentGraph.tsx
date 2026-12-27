@@ -116,24 +116,30 @@ export function AgentGraph({
       };
     };
 
-    let maxBottom = 260;
+    let maxBottom = 340;
     scouts.forEach((a, i) => {
-      const y = 110 + i * 110;
-      outNodes.push(makeNode(a, 30, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = 160 + i * 130;
+      outNodes.push(makeNode(a, 20, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
     schedulers.forEach((a, i) => {
-      const y = schedulers.length <= 2 ? 70 + i * 120 : 20 + i * 105;
-      outNodes.push(makeNode(a, 300, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = schedulers.length <= 2 ? 95 + i * 150 : 12 + i * 138;
+      outNodes.push(makeNode(a, 370, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
     auditors.forEach((a, i) => {
-      const y = 110 + i * 110;
-      outNodes.push(makeNode(a, 570, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = 160 + i * 130;
+      outNodes.push(makeNode(a, 720, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
     testReviewers.forEach((a, i) => {
-      outNodes.push(makeNode(a, 30 + (i % 4) * 195, maxBottom + 36 + Math.floor(i / 4) * 105));
+      outNodes.push(
+        makeNode(
+          a,
+          20 + (i % 4) * 218,
+          maxBottom + 44 + Math.floor(i / 4) * 112
+        )
+      );
     });
 
     const outEdges: Edge[] = [];
@@ -221,12 +227,12 @@ export function AgentGraph({
   }, [state.agents, task, showTests, minScore]);
 
   return (
-    <div className="h-[460px] w-full bg-[#FAFBFC]">
+    <div className="h-[510px] w-full bg-[#FAFBFC]">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         fitView
-        fitViewOptions={{ padding: 0.16 }}
+        fitViewOptions={{ padding: 0.2 }}
         onNodeClick={(_e, node) => onSelectAgent(node.id)}
       >
         <Background color="#D0D5DD" gap={20} size={1} />

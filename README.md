@@ -160,6 +160,16 @@ bash run.sh
 
 ---
 
+## Reusing Relay Beyond Schools
+
+The core agent network (`identity/`, `core/discovery.py`, `core/trust_engine.py`, `core/orchestrator.py`, `scenarios/`) has zero school-specific logic. To adapt Relay to another domain (e.g., **IT Helpdesk Triage** or **Clinic Room Booking**):
+
+1. Define your domain catalogue and resources in `data/activities.json`, `data/laboratories.json`, and `data/bookings.json`.
+2. Add capability tool permissions in `backend/app/core/policy.py` (`TOOLS`) and initial agent entries in `data/agents.json`.
+3. Register new agent handlers implementing `BaseAgent` inside `backend/app/agents/agent_factory.py`.
+
+---
+
 ## Key Limitations
 
 - Single-operator, single-process local simulation: agent private keys live in `.relay/` (`0600` permissions, excluded from Git and archives).

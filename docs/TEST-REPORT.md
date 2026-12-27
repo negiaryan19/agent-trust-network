@@ -6,13 +6,13 @@
 ```bash
 cd frontend && npm run build
 ```
-**Result:** `tsc -b && vite build` exited `0` (`2707 modules transformed`, built in `1.94s`, zero TypeScript errors). Note: Vite emits a non-blocking chunk-size advisory for the bundled React Flow + Recharts + Motion assets (`1.04 MB` raw, `315 kB` gzipped).
+**Result:** `tsc -b && vite build` exited `0` (`2707 modules transformed`, zero TypeScript errors, zero chunk-size warnings after `manualChunks` splitting into `vendor-flow`, `vendor-charts`, `vendor-motion`, and `index`).
 
 ## 2. Automated Pytest Suite (11 Test Files)
 ```bash
 .venv/bin/python -m pytest -v
 ```
-**Result:** **33 passed, 0 failed** in `1.51s` (1 non-blocking Starlette deprecation warning on `httpx` vs `httpx2`).
+**Result:** **33 passed, 0 failed** in `0.58s` (1 non-blocking Starlette deprecation warning on `httpx` vs `httpx2`).
 
 | File | Tests | Focus |
 |---|---|---|
@@ -32,7 +32,13 @@ cd frontend && npm run build
 - **Result:** Exit code `0`, **`ok: true`**, `errors: []`, `httpFails: []`, `overflow1440: false`, `mobileOverflow: false`.
 - Visually verified screenshots for **Overview** (with Recharts bar chart after `min-w-0` grid fix), **Task Workspace** (Lab Schedule Matrix, Auditor checks, approval), **Attack Lab** (all 3 scenarios + valid/duplicate review), **Live Network** (React Flow red `rejected`, animated amber `recovery retry`, emerald `schedule -> verify`), and **Agent Directory + Motion Trust Passport Drawer**.
 
-## 4. Known Unverified Items
-- `docker compose up --build` (Docker daemon not started/verified in this session).
-- Live Ollama / hosted OpenAI-compatible LLM calls (mocked envelope & fallback paths verified only).
+## 4. Live AI-Enhanced Mode Verification (Local Ollama)
+```bash
+RELAY_LLM_PROVIDER=ollama RELAY_LLM_MODEL=qwen2.5:1.5b .venv/bin/python -c "..."
+```
+**Result:** **Passed live** against local Ollama `qwen2.5:1.5b` (`warnings: []`, strict Pydantic validation passed): extracted `text="Robotics Workshop"`, `seats=30`, `allowed=["09:00", "10:00"]`, `day="Monday"`, `mode="ai_enhanced"`, then `Scout` matched `activity="robotics"` (`similarity=0.378`).
+
+## 5. Known Unverified Items
+- `docker compose up --build` (Docker CLI is installed, but the Docker daemon was stopped during this session).
+- Live hosted OpenAI-compatible API calls (mocked envelope & fallback paths verified only).
 - Chrome DevTools MCP attachment (`DevToolsActivePort` missing; headless Chrome CDP used instead).

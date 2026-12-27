@@ -8,6 +8,7 @@ export function AttacksPage({
   onRunScenario,
   onOpenTask,
   onNavigate,
+  onOpenFresh,
   onRefresh,
   onError,
 }: {
@@ -17,6 +18,7 @@ export function AttacksPage({
   ) => void;
   onOpenTask: (id: string) => void;
   onNavigate: (r: RouteId) => void;
+  onOpenFresh: () => void;
   onRefresh: () => void;
   onError: (msg: string) => void;
 }) {
@@ -29,6 +31,19 @@ export function AttacksPage({
   const lastValid = state.reports.find((r) => r.scenario === "valid-review");
   const lastBadTask = state.tasks.find((t) => t.bad);
   const proxy = state.agents["alt-proxy"];
+  const minScore = state.policy.min_score;
+  const eligibleSchedulers = Object.values(state.agents)
+    .filter(
+      (a) =>
+        (a.capabilities || [a.skill]).includes("schedule") &&
+        a.approved &&
+        a.online &&
+        !a.quarantined &&
+        !a.external_key &&
+        (a.scores.schedule ?? 0) >= minScore
+    )
+    .sort((a, b) => (b.scores.schedule ?? 0) - (a.scores.schedule ?? 0) || a.id.localeCompare(b.id));
+  const proxyRanksFirst = eligibleSchedulers[0]?.id === "alt-proxy";
 
   const [reviewerId, setReviewerId] = useState("peer1");
   const [artifactId, setArtifactId] = useState("");
@@ -202,12 +217,21 @@ export function AttacksPage({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={active}
+              disabled={active || !proxyRanksFirst}
               onClick={() => onRunScenario("bad-work")}
               className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
             >
               Run Bad Work + Recovery
             </button>
+            {!proxyRanksFirst && !active && (
+              <button
+                type="button"
+                onClick={onOpenFresh}
+                className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                Fresh Session to Re-run
+              </button>
+            )}
             {lastBadTask && (
               <button
                 type="button"
@@ -218,6 +242,11 @@ export function AttacksPage({
               </button>
             )}
           </div>
+          {!proxyRanksFirst && (
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">
+              Proxy ({proxy?.scores.schedule ?? 0}) no longer ranks #1 for scheduling (threshold {minScore}). Start a <strong>Fresh demo session</strong> to isolate and re-run Attack 3.
+            </div>
+          )}
           {lastBadTask ? (
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
               <div className="flex justify-between items-center">

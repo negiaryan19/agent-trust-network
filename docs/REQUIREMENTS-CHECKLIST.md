@@ -11,7 +11,7 @@
 | Attack 1: Impersonation (try, response, reputation) | `backend/app/scenarios/impersonation.py` | `test_impersonation.py` | Attack Lab -> Run Impersonation | Done |
 | Attack 2: Fake reviews + self-review + valid/duplicate | `backend/app/scenarios/fake_reviews.py` | `test_fake_reviews.py` | Attack Lab -> Fake / Valid / Sandbox | Done |
 | Attack 3: Bad work (`BK-17`, `85->55`) + recovery | `backend/app/agents/agent_factory.py`, `backend/app/core/recovery.py` | `test_bad_work.py`, `test_recovery.py` | Attack Lab -> Bad Work + Recovery | Done |
-| Dual-mode AI (Offline TF-IDF + optional validated LLM) | `backend/app/ai/*` | `test_collaboration.py` (PM & fallback tested) | Overview badge & Preview | Done (live LLM unverified) |
+| Dual-mode AI (Offline TF-IDF + optional validated LLM) | `backend/app/ai/*` | `test_collaboration.py` + live Ollama `qwen2.5:1.5b` run | Overview badge & Preview | Done (hosted API mock-only) |
 | All 7 cases (`R1`–`R7`) | `data/*.json`, `tests/expected_results.json` | `test_collaboration.py` | Task Workspace -> Load Sample | Done |
 | 6-page React + Vite + TS + Tailwind + React Flow + Recharts + Motion UI | `frontend/src/*` | `npm run build` + headless Chrome QA (`ok: true`) | `http://127.0.0.1:8005` | Done |
 | Setup & run docs + one-page report + honest AI log | `README.md`, `docs/ONE-PAGE.md`, `docs/AI-USAGE-LOG.md`, `docs/DEMO.md`, `scripts/*` | Verified against current file tree | Repo root & `docs/` | Done |
