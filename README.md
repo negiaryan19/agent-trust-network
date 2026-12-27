@@ -12,7 +12,7 @@ The demonstration coordinates **synthetic school workshop laboratory scheduling*
 
 - **Backend**: Python 3.12, FastAPI, Pydantic v2, Uvicorn, Asyncio, SQLite (atomic session snapshots + 10 normalized tables with `UNIQUE`/`CHECK` constraints)
 - **AI / Retrieval**: `scikit-learn` TF-IDF + cosine similarity, deterministic constraint search, optional Ollama / OpenAI-compatible HTTP adapter (`httpx`)
-- **Identity & Security**: Python `cryptography` (Ed25519), SHA-256 digests, replay protection, strict local Origin/CSP/TrustedHost middleware
+- **Identity & Security**: Python `cryptography` (Ed25519), SHA-256 digests, replay protection, HTTP-only operator sessions, strict local Origin/CSP/TrustedHost middleware
 - **Frontend**: React 19, Vite, TypeScript, Tailwind CSS v4, Lucide React, React Flow (`@xyflow/react`), Recharts, Motion (`motion`)
 - **Testing & Packaging**: `pytest`, `httpx`, FastAPI `TestClient`, headless Chrome QA, `scripts/{setup.sh,run.sh,seed.py}`, `backend/Dockerfile`, `docker-compose.yml`
 
@@ -32,15 +32,15 @@ Relay/
 │   │   ├── core/                # policy, registry, discovery, orchestrator, state_machine, trust_engine, verification, recovery
 │   │   ├── identity/            # key_manager, signatures, authorization, registration
 │   │   ├── schemas/             # agents, tasks, evidence
-│   │   ├── routes/              # agents, discovery, tasks, approvals, scenarios, audit
+│   │   ├── routes/              # agents, approvals, audit, auth, discovery, judge, reference, scenarios, tasks
 │   │   ├── scenarios/           # impersonation, fake_reviews, bad_work, test_agents
-│   │   └── services/            # scheduling, evidence_store, event_service, reporting
+│   │   └── services/            # scheduling, evidence_store, event_service, judge_service, reporting
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── components/          # AgentGraph (React Flow), TrustDeltaChart (Recharts), TrustPassportDrawer (Motion), LabMatrix, Modals, StatusBadge
-│   │   ├── pages/               # Overview, Workspace, Network, Agents, Attacks, Audit
+│   │   ├── pages/               # Overview, JudgeMode, Workspace, Network, Agents, Attacks, Audit, Login
 │   │   ├── layouts/             # AppShell (dark navy sidebar, topbar, responsive drawer)
 │   │   ├── hooks/               # useRelayState
 │   │   ├── services/            # Typed REST API client
@@ -73,6 +73,7 @@ Relay/
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── DEMO.md
+│   ├── COMPETITIVE-STRATEGY.md
 │   ├── ONE-PAGE.md
 │   ├── AI-USAGE-LOG.md
 │   ├── TEST-REPORT.md
@@ -104,7 +105,16 @@ bash scripts/run.sh
 bash run.sh
 ```
 
-Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** (OpenAPI docs at `http://127.0.0.1:8000/docs`).
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** (offline API reference at `http://127.0.0.1:8000/docs`; machine-readable schema at `/openapi.json`).
+
+Sign in with the local demo operator account:
+
+```text
+Username: operator
+Password: relay-demo
+```
+
+For a non-demo deployment, set `RELAY_OPERATOR_USERNAME` and `RELAY_OPERATOR_PASSWORD` before starting Relay. Authentication sessions stay server-side and expire after eight hours.
 
 If `8000` is busy or default Python differs:
 
@@ -117,7 +127,7 @@ PYTHON=python3.12 PORT=8005 bash run.sh
 ```bash
 cd frontend && npm run dev
 ```
-*(Proxies `/api` to `http://127.0.0.1:8000`.)*
+*(Proxies `/api` to `http://127.0.0.1:8000`; use `PORT=8005 npm run dev` to match a different backend port.)*
 
 ### Optional Docker Compose
 
@@ -127,7 +137,7 @@ docker compose up --build
 
 ### Optional AI-Enhanced Mode
 
-Copy `.env.example` to `.env` only when connecting Ollama or an OpenAI-compatible provider (never commit `.env`):
+Configure your shell when connecting Ollama or an OpenAI-compatible provider. `.env.example` documents the available variables; the shell scripts do not automatically load `.env` (never commit it):
 
 ```bash
 export RELAY_LLM_PROVIDER=ollama
@@ -150,13 +160,14 @@ bash run.sh
 
 ## Reproducing the Demonstration
 
-1. **Agent Directory -> Trust Passport**: Inspect **Scout**, **Planner**, **Auditor**, **Reserve**, key fingerprints, owner approval, permissions, capability-specific trust, and signed registration proofs.
-2. **Normal 3-Agent Collaboration**: On **Overview**, launch the pre-filled robotics request (*30 students, Monday 9–11 AM*). Watch `Scout -> Planner -> Auditor` verify **Lab B @ 09:00**, then approve (`Planner 80 -> 85`, `Scout 84 -> 89`, `Auditor 91 -> 96`).
-3. **Attack 1 — Identity Impersonation**: In **Attack Lab**, run Impersonation (`Copy` claiming `Scout` -> `Invalid signature`, Scout unchanged).
-4. **Attack 2 — Fake Reviews**: Run Fake Reviews (`0/3` accepted, `+0` pts), Valid Review (`1/1`), then repeat Valid Review (`Duplicate review`).
-5. **Attack 3 — Bad Work & Auto Recovery**: Run Bad Work + Recovery (`Proxy` wins tie at `85`, proposes `Lab A @ 09:00`, Auditor catches `BK-17`, Proxy drops `85 -> 55`, Relay rediscovers `Planner` for `Lab B @ 09:00`). View `[bad-work]` in **Live Network** (React Flow).
-6. **Human Stop**: Enable **Step mode** in **Task Workspace**, start sample **R4**, click **Next Step** once (Scout finishes), click **Stop Task**, refresh the browser — task stays `STOPPED`.
-7. **Reset**: Click **Fresh demo session** in the sidebar to archive the session in SQLite and reseed baseline scores.
+1. **Operator Login**: Use the displayed demo account to enter the protected local workspace, then sign out from the sidebar when finished.
+2. **Agent Directory -> Trust Passport**: Inspect **Scout**, **Planner**, **Auditor**, **Reserve**, key fingerprints, owner approval, permissions, capability-specific trust, and signed registration proofs.
+3. **Normal 3-Agent Collaboration**: On **Overview**, click **Launch agents** for the pre-filled robotics request (*30 students, Monday 9–11 AM*). Watch `Scout -> Planner -> Auditor` verify **Lab B @ 09:00**, then approve (`Planner 80 -> 85`, `Scout 84 -> 89`, `Auditor 91 -> 96`).
+4. **Attack 1 — Identity Impersonation**: In **Attack Lab**, run Impersonation (`Copy` claiming `Scout` -> `Invalid signature`, Scout unchanged).
+5. **Attack 2 — Fake Reviews**: Run Fake Reviews (`0/3` accepted, `+0` pts), Valid Review (`1/1`), then repeat Valid Review (`Duplicate review`).
+6. **Attack 3 — Bad Work & Auto Recovery**: Run Bad Work + Recovery (`Proxy` wins tie at `85`, proposes `Lab A @ 09:00`, Auditor catches `BK-17`, Proxy drops `85 -> 55`, Relay rediscovers `Planner` for `Lab B @ 09:00`). View `[bad-work]` in **Live Network** (React Flow).
+7. **Human Stop**: Enable **Step mode** in **Task Workspace**, start sample **R4**, click **Next Step** once (Scout finishes), click **Stop Task**, refresh the browser — task stays `STOPPED`.
+8. **Reset**: Click **Fresh demo session** in the sidebar to archive the session in SQLite and reseed baseline scores.
 
 ---
 

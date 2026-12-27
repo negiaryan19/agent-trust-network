@@ -2,9 +2,12 @@
 
 | Requirement | Implementation File(s) | Test(s) | Demo Step | Status |
 |---|---|---|---|---|
+| Local operator login + protected API + logout | `backend/app/auth.py`, `backend/app/routes/auth.py`, `frontend/src/pages/LoginPage.tsx` | `test_auth.py` | Sign in -> workspace -> sidebar sign out | Done |
+| Phase 1: Guided 9-step Judge Mode + competition scorecard | `backend/app/services/judge_service.py`, `backend/app/routes/judge.py`, `frontend/src/pages/JudgeModePage.tsx` | `test_judge_mode.py`, headless Chrome CDP QA (`ok: true`) | Overview -> `Judge Mode (0/9)` | Done (sanitized JSON export; Phase 3 signing pending) |
+| Phases 2–6 (external HTTP agent, signed manifest verifier, collusion + late-cheat/key-rotation, SSE, guest isolation) | Planned in [COMPETITIVE-STRATEGY.md](COMPETITIVE-STRATEGY.md) | — | — | Not yet implemented |
 | 1. Agent profiles (skills, owner, permissions) | `backend/app/identity/`, `backend/app/routes/agents.py`, `frontend/src/pages/AgentsPage.tsx` | `test_registration.py` | Agent Directory -> Trust Passport | Done |
 | 2. Discovery without human choosing | `backend/app/core/discovery.py`, `backend/app/routes/discovery.py` | `test_discovery.py` | Timeline modal / Live Network Sandbox | Done |
-| 3. Teamwork (3+ legitimate agents on one real task) | `backend/app/agents/`, `backend/app/core/orchestrator.py` | `test_collaboration.py`, `test_api.py` | Overview -> Launch Collaborating Agents | Done |
+| 3. Teamwork (3+ legitimate agents on one real task) | `backend/app/agents/`, `backend/app/core/orchestrator.py` | `test_collaboration.py`, `test_api.py` | Overview -> Launch agents | Done |
 | 4. Trust (gain/lose, capability-specific, hard to cheat) | `backend/app/core/trust_engine.py`, `backend/app/database.py` | `test_trust.py` | Trust Impact & Audit -> Trust Events | Done |
 | 5. Human control (inspect, reject, stop anytime, quarantine) | `backend/app/core/orchestrator.py`, `backend/app/routes/approvals.py` | `test_human_control.py`, `test_api.py` | Step Mode -> Stop -> Refresh | Done |
 | Bonus feature + origin explained | **Trust Passports** + **Automatic Recovery** (`TrustPassportDrawer.tsx`, `AgentGraph.tsx`) | `test_bad_work.py`, `test_recovery.py`, Chrome QA | Click node / `[bad-work]` graph | Done |
@@ -16,6 +19,6 @@
 | 6-page React + Vite + TS + Tailwind + React Flow + Recharts + Motion UI | `frontend/src/*` | `npm run build` + headless Chrome QA (`ok: true`) | `http://127.0.0.1:8005` | Done |
 | Setup & run docs + one-page report + honest AI log | `README.md`, `docs/ONE-PAGE.md`, `docs/AI-USAGE-LOG.md`, `docs/DEMO.md`, `scripts/*` | Verified against current file tree | Repo root & `docs/` | Done |
 | Rules: test data only, no real outreach/money, no keys/passwords | `data/*.json`, `.gitignore`, secret scan | Verified clean | PR #1 & ZIP | Done |
-| Clean source ZIP (no `.venv`, `.relay`, `node_modules`, keys, DBs) | `dist/relay-clean-source.zip` | Verified with `unzip -t` | Local `dist/` | Done |
+| Clean source ZIP (no `.venv`, `.relay`, `node_modules`, keys, DBs) | `dist/relay-reviewed-source.zip` | ZIP integrity and exclusions verified during current review | Local `dist/` | Done |
 | Optional: `docker compose up --build` | `docker-compose.yml`, `backend/Dockerfile` | Not run (Docker unverified) | — | Optional / unverified |
-| Submission: record short demo video & submit form | Human deliverable ([DEMO.md](file:///Users/aryannegi/Documents/Codex/Relay/docs/DEMO.md)) | — | Human step | Pending human |
+| Submission: record short demo video & submit form | Human deliverable ([DEMO.md](DEMO.md)) | — | Human step | Pending human |
