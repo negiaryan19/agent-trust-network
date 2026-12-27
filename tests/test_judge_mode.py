@@ -39,7 +39,8 @@ def test_judge_mode_starts_pending_and_requires_auth(tmp_path, monkeypatch):
         assert all(step["status"] == "pending" for step in judge["steps"])
         assert judge["scorecard"]["attacks_contained"] == 0
         assert judge["scorecard"]["fake_trust_gained"] == 0
-        assert judge["scorecard"]["signed_bundle_ready"] is False
+        assert judge["scorecard"]["signed_bundle_ready"] is True
+        assert judge["scorecard"]["network_fingerprint"]
 
 
 def test_judge_inspect_persists_across_restart_and_rejects_unknown_agent(tmp_path):
@@ -153,8 +154,9 @@ def test_judge_mode_full_9_steps_human_gate_and_fresh_reset(tmp_path):
         assert card["successful_recoveries"] >= 1
         assert card["human_decisions"] >= 2
         assert card["evidence_exported"] is True
-        assert card["signed_bundle_ready"] is False
-        assert "Phase 3" in card["evidence_note"]
+        assert card["signed_bundle_ready"] is True
+        assert "verify_evidence.py" in card["verify_command"]
+        assert card["network_fingerprint"] in card["verify_command"]
 
         # Fresh reset isolates a clean 0/9 Judge Mode session while keeping history in DB
         prev_id = final["session_id"]

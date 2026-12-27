@@ -1,5 +1,11 @@
 # Review and validation report
 
+## Phase 3 — Signed Evidence Bundle & Offline Verifier
+
+- **103 pytest cases passed** (`100` prior + `3` new tests in `tests/test_evidence_bundle.py`): full 10/10 offline CLI pass on a rich session (normal task, impersonation, fake/valid reviews, bad-work recovery), wrong `--expected-fingerprint` failure (exit non-zero), exact 1-byte payload tamper failure, altered trust score failure (both raw and re-signed manifest), replayed artifact detection, replaced manifest & artifact signatures, private-key-material leak detection, and broken recovery-chain detection.
+- **Production frontend build passed** (`tsc -b && vite build`, `0` errors, `0` chunk warnings).
+- **Phases 4–6 not yet implemented:** collusion + late-cheat/key-rotation attacks, SSE streaming, and per-visitor public guest isolation.
+
 ## Phase 2 — Real External Agent & A2A Discovery
 
 - **100 pytest cases passed** (`86` prior + `14` new cases in `tests/test_external_agent.py`), including:

@@ -177,7 +177,7 @@ def build_dashboard(state: dict) -> dict:
     }
 
 
-def enrich_state(raw_state: dict) -> dict:
+def enrich_state(raw_state: dict, *, network_identity: dict | None = None) -> dict:
     s = ensure_defaults(raw_state)
     return {
         **s,
@@ -192,5 +192,5 @@ def enrich_state(raw_state: dict) -> dict:
             "tools": TOOLS,
         },
         "dashboard": build_dashboard(s),
-        "judge": build_judge_status(s),
+        "judge": build_judge_status(s, network_identity=network_identity),
     }

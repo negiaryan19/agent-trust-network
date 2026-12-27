@@ -65,7 +65,7 @@ Several public entries use a school quiz or marks task. Relay should avoid being
 | P0 | Hosted demo + short video | Removes the largest presentation disadvantage | Public URL works on phone and desktop; each visitor gets a resettable synthetic session; video is under four minutes |
 | P0 | Judge Mode | Makes the strongest evidence impossible to miss | **Done (Phase 1)** — guided 9-step persisted walkthrough, human-approval gates, fresh reset, and sanitized JSON export (Phase 3 manifest signing pending) |
 | P0 | Real external agent | Converts external enrolment from a profile feature into actual interoperability | **Done (Phase 2)** — `/.well-known/agent-card.json`, strict HTTP/SSRF protocol, capability trial, health check, `examples/external_agent/agent.py`, timeout fallback, and quarantine/stop |
-| P1 | Signed evidence verifier | Turns UI claims into portable proof | Download plus one-command verification produces a clear pass/fail report and detects one-byte tampering |
+| P1 | Signed evidence verifier | Turns UI claims into portable proof | **Done (Phase 3)** — network Ed25519 manifest signing, canonical SHA-256 payload digest, offline `scripts/verify_evidence.py` (10 checks), and tamper tests |
 | P1 | Collusion + late-cheat attacks | Moves beyond the mandatory baseline | Reproducible scenarios, honest result, trust impact, tests, and UI evidence |
 | P1 | Competition scorecard | Gives judges measurable outcomes | **Done (Phase 1)** — verified identities, signatures checked, attacks contained, fake trust gained, recovery metrics, human decisions, and export status |
 | P2 | Second domain adapter | Proves the architecture is reusable | Same core runs an IT triage scenario with only domain data and handlers changed |
@@ -78,7 +78,7 @@ Several public entries use a school quiz or marks task. Relay should avoid being
 4. **Human control:** approve the normal task, then show the capability-specific trust changes.
 5. **Attack:** run impersonation and show the invalid signature with no victim penalty.
 6. **Recovery:** run bad work; show `BK-17`, Proxy `85 -> 55`, Planner rediscovery, and the recovered Lab B result on the live graph.
-7. **Proof:** download the sanitized evidence JSON bundle (independent offline verifier planned for Phase 3).
+7. **Proof:** download the signed evidence bundle and verify it offline with `python3 scripts/verify_evidence.py relay-evidence-<id>.json --expected-fingerprint <fp>`.
 
 ## Claims to avoid until implemented
 

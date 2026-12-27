@@ -183,6 +183,18 @@ See [examples/external_agent/README.md](examples/external_agent/README.md) for p
 
 ---
 
+## Verifying a Signed Evidence Bundle Offline
+
+Every export from **Judge Mode Step 9** or `GET /api/v1/export` is a canonical JSON bundle signed with Relay's local network Ed25519 key (zero private keys exported). Verify it offline with one command:
+
+```bash
+python3 scripts/verify_evidence.py relay-evidence-<session>.json --expected-fingerprint <fingerprint>
+```
+
+The verifier runs 10 checks (`bundle_structure`, `no_private_material`, `network_fingerprint`, `manifest_signature`, `payload_digest_and_counts`, `agent_enrolments`, `task_artifacts`, `message_uniqueness`, `trust_event_consistency`, and `recovery_chain`) and exits non-zero on any tamper.
+
+---
+
 ## Reusing Relay Beyond Schools
 
 The core agent network (`identity/`, `core/discovery.py`, `core/trust_engine.py`, `core/orchestrator.py`, `scenarios/`) has zero school-specific logic. To adapt Relay to another domain (e.g., **IT Helpdesk Triage** or **Clinic Room Booking**):

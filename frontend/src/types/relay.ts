@@ -303,6 +303,8 @@ export interface JudgeScorecard {
   evidence_exported: boolean;
   evidence_exports_count: number;
   signed_bundle_ready: boolean;
+  network_fingerprint?: string | null;
+  verify_command?: string;
   evidence_status: string;
   evidence_note: string;
 }

@@ -86,6 +86,7 @@ async def a2a_agent_card(request: Request):
         "relayProtocol": {
             "version": PROTOCOL_VERSION,
             "identityAlgorithm": "Ed25519",
+            "networkFingerprint": request.app.state.db.registry.keys.network_identity()["fingerprint"],
             "signatureEncoding": "base64(canonical-json)",
             "allowedExternalHosts": list(allowed_external_hosts()),
             "timeoutSeconds": external_timeout_seconds(),

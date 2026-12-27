@@ -59,7 +59,7 @@ def _format_trust_delta(events: list[dict], fallback: str = "No change yet") -> 
     return " · ".join(parts)
 
 
-def build_judge_status(state: dict) -> dict:
+def build_judge_status(state: dict, *, network_identity: dict | None = None) -> dict:
     """Derive guided Judge Mode progress and scorecard purely from persisted state."""
     ensure_defaults(state)
     agents = state["agents"]
@@ -336,28 +336,36 @@ def build_judge_status(state: dict) -> dict:
         step8_actual = "Proxy has not yet submitted the conflicting Lab A @ 09:00 proposal."
         step8_delta = f"Expect Proxy: 85 → 55 (threshold {MIN_SCORE})"
 
-    # Step 9: Download final evidence bundle
+    # Step 9: Download final signed evidence bundle
+    net_fp = (network_identity or {}).get("fingerprint") or ""
+    bundle_filename = f"relay-evidence-{state['id'][:8]}.json"
+    verify_command = (
+        f"python3 scripts/verify_evidence.py {bundle_filename} --expected-fingerprint {net_fp}"
+        if net_fp
+        else f"python3 scripts/verify_evidence.py {bundle_filename}"
+    )
     if exports:
         latest_exp = exports[-1]
         step9_status = "completed"
         step9_proof = (
-            f"Exported {len(exports)} sanitized JSON bundle(s) · "
+            f"Exported {len(exports)} signed bundle(s) · network key {net_fp or 'pending'} · "
             f"latest {latest_exp['exported_at']}"
         )
         step9_actual = (
-            "Sanitized JSON downloaded with private keys excluded. "
-            "Cryptographic manifest signing and offline scripts/verify_evidence.py "
-            "are scheduled for Phase 3."
+            "Ed25519-signed evidence bundle downloaded (private keys excluded). "
+            f"Verify offline with: {verify_command}"
         )
-        step9_delta = "Read-only export (no score effect)"
+        step9_delta = "Read-only signed export (no score effect)"
     else:
         step9_status = "pending"
-        step9_proof = "No evidence bundle downloaded in this session yet."
-        step9_actual = (
-            "Download sanitized session JSON from /api/v1/export. "
-            "Signed manifest & offline verifier arrive in Phase 3."
+        step9_proof = (
+            f"No signed bundle downloaded yet · network key {net_fp or 'local'}"
         )
-        step9_delta = "Read-only export"
+        step9_actual = (
+            "Download the canonical Ed25519-signed bundle from /api/v1/export and "
+            "verify it offline with scripts/verify_evidence.py."
+        )
+        step9_delta = "Read-only signed export"
 
     steps = [
         {
@@ -475,9 +483,9 @@ def build_judge_status(state: dict) -> dict:
         {
             "id": "evidence_export",
             "number": 9,
-            "title": "Download the sanitized evidence bundle",
-            "description": "Export session agents, artifacts, trust events, incidents, and audit log as JSON with private keys stripped.",
-            "expected": "Sanitized JSON exported. Note: signed manifest & offline verifier ship in Phase 3.",
+            "title": "Download and verify the signed evidence bundle",
+            "description": "Export the canonical Ed25519-signed bundle (manifest, SHA-256 payload digest, enrolment proofs, artifacts, trust events, incidents, audit log) and verify it offline.",
+            "expected": "Signed bundle downloaded with zero private keys; scripts/verify_evidence.py passes 10/10 offline checks.",
             "actual": step9_actual,
             "proof": step9_proof,
             "trust_delta": step9_delta,
@@ -585,13 +593,15 @@ def build_judge_status(state: dict) -> dict:
             "human_decisions": human_decisions,
             "evidence_exported": bool(exports),
             "evidence_exports_count": len(exports),
-            "signed_bundle_ready": False,
+            "signed_bundle_ready": True,
+            "network_fingerprint": net_fp or None,
+            "verify_command": verify_command,
             "evidence_status": (
-                "Sanitized JSON exported" if exports else "Not exported yet"
+                "Signed bundle exported" if exports else "Signed bundle ready"
             ),
             "evidence_note": (
-                "Private keys excluded. Signed manifest and offline verifier "
-                "(scripts/verify_evidence.py) are scheduled for Phase 3."
+                "Manifest signed with the local Relay network Ed25519 key (private keys excluded). "
+                "Verify offline with scripts/verify_evidence.py — a 1-byte tamper fails verification."
             ),
         },
     }

@@ -529,13 +529,13 @@ export function JudgeModePage({
           />
           <ScoreCard
             label="Evidence Export"
-            value={scorecard.evidence_exported ? "JSON Ready" : "Pending"}
+            value={scorecard.evidence_exported ? "Signed" : "Ready"}
             sub={
               scorecard.evidence_exported
-                ? `${scorecard.evidence_exports_count} download(s) · Phase 3 signing pending`
-                : "Signed verifier arrives Phase 3"
+                ? `${scorecard.evidence_exports_count} download(s) · key ${scorecard.network_fingerprint || "local"}`
+                : `Key ${scorecard.network_fingerprint || "local"} · offline verifier ready`
             }
-            tone={scorecard.evidence_exported ? "warn" : "neutral"}
+            tone={scorecard.evidence_exported ? "ok" : "neutral"}
           />
         </div>
       </section>
@@ -608,9 +608,25 @@ export function JudgeModePage({
                     />
                   </div>
                   {step.id === "evidence_export" && (
-                    <p className="text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <strong>Honest scope note:</strong> {scorecard.evidence_note}
-                    </p>
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-indigo-950">
+                          Offline Verification (Zero Network Required)
+                        </strong>
+                        {scorecard.network_fingerprint && (
+                          <span className="font-mono text-[11px] bg-white border border-indigo-200 text-indigo-800 px-2 py-0.5 rounded-md">
+                            Network key: {scorecard.network_fingerprint}
+                          </span>
+                        )}
+                      </div>
+                      <pre className="font-mono text-[11px] bg-[#0F172A] text-emerald-300 rounded-md px-2.5 py-2 overflow-x-auto">
+                        {scorecard.verify_command ||
+                          `python3 scripts/verify_evidence.py relay-evidence-${judge.session_id.slice(0, 8)}.json`}
+                      </pre>
+                      <p className="text-[11px] text-indigo-900/80">
+                        {scorecard.evidence_note}
+                      </p>
+                    </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     {renderPrimaryAction(step)}

@@ -12,7 +12,8 @@ router = APIRouter(tags=["audit & system"])
 
 @router.get("/api/state", include_in_schema=False)
 async def legacy_state(request: Request):
-    return enrich_state(request.app.state.db.read())
+    db = request.app.state.db
+    return enrich_state(db.read(), network_identity=db.registry.keys.network_identity())
 
 
 @router.post("/api/sessions", include_in_schema=False)
@@ -100,12 +101,19 @@ async def v1_trust_events(
     return {"events": items, "count": len(items)}
 
 
+@router.get("/api/v1/network-identity")
+async def v1_network_identity(request: Request):
+    return request.app.state.db.registry.keys.network_identity()
+
+
 @router.get("/api/v1/export")
 async def v1_export(request: Request):
-    sanitized = build_export_payload(request.app.state.db.read())
+    db = request.app.state.db
+    bundle = build_export_payload(db.read(), db.registry)
+    sid = bundle["manifest"]["session_id"][:8]
     return JSONResponse(
-        sanitized,
+        bundle,
         headers={
-            "Content-Disposition": f'attachment; filename="relay-evidence-{sanitized["session_id"][:8]}.json"'
+            "Content-Disposition": f'attachment; filename="relay-evidence-{sid}.json"'
         },
     )
