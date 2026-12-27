@@ -117,6 +117,30 @@ export function AgentGraph({
     };
 
     let maxBottom = 340;
+    const makeHeader = (id: string, text: string, x: number, y: number, w = 176): Node => ({
+      id,
+      position: { x, y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      style: {
+        width: w,
+        padding: "4px 8px",
+        border: "1px solid #E4E7EC",
+        borderRadius: 999,
+        background: "#FFFFFF",
+        color: "#667085",
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: "0.06em",
+        textAlign: "center",
+        pointerEvents: "none",
+      },
+      data: { label: text },
+    });
+    outNodes.push(makeHeader("hdr-1", "1. INTERPRET", 20, -34));
+    outNodes.push(makeHeader("hdr-2", "2. SCHEDULE", 370, -34));
+    outNodes.push(makeHeader("hdr-3", "3. VERIFY", 720, -34));
     scouts.forEach((a, i) => {
       const y = 160 + i * 130;
       outNodes.push(makeNode(a, 20, y));
@@ -132,12 +156,17 @@ export function AgentGraph({
       outNodes.push(makeNode(a, 720, y));
       maxBottom = Math.max(maxBottom, y + 100);
     });
+    if (testReviewers.length > 0) {
+      outNodes.push(
+        makeHeader("hdr-test", "ISOLATED TEST IDENTITIES", 20, maxBottom + 10, 220)
+      );
+    }
     testReviewers.forEach((a, i) => {
       outNodes.push(
         makeNode(
           a,
           20 + (i % 4) * 218,
-          maxBottom + 44 + Math.floor(i / 4) * 112
+          maxBottom + 48 + Math.floor(i / 4) * 112
         )
       );
     });

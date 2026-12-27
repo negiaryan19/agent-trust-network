@@ -1,5 +1,6 @@
 import {
   Activity,
+  CheckCircle2,
   ClipboardCheck,
   FileText,
   LayoutGrid,
@@ -10,7 +11,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { RelayState, RouteId } from "../types/relay";
 
 const NAV_ITEMS: Array<{
@@ -66,6 +68,12 @@ export function AppShell({
   const incCount = state?.incidents.length ?? 0;
   const ai = state?.ai_status;
   const meta = TITLES[route];
+
+  useEffect(() => {
+    if (!notice || notice.kind !== "success") return;
+    const t = setTimeout(onDismissNotice, 4000);
+    return () => clearTimeout(t);
+  }, [notice, onDismissNotice]);
 
   const handleNav = (id: RouteId) => {
     setMobileOpen(false);
@@ -132,25 +140,32 @@ export function AppShell({
                     key={item.id}
                     type="button"
                     onClick={() => handleNav(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] font-medium transition ${
+                    className={`relative w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] font-medium transition ${
                       active
-                        ? "bg-indigo-600/25 text-white shadow-[inset_3px_0_0_#818cf8]"
+                        ? "text-white"
                         : "text-slate-300 hover:bg-[#1D2939] hover:text-white"
                     }`}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="activeNavPill"
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-indigo-600/25 shadow-[inset_3px_0_0_#818cf8]"
+                      />
+                    )}
                     <Icon
-                      className={`w-[17px] h-[17px] shrink-0 ${
+                      className={`relative z-10 w-[17px] h-[17px] shrink-0 ${
                         active ? "text-indigo-300" : "text-slate-400"
                       }`}
                     />
-                    <span>{item.label}</span>
+                    <span className="relative z-10">{item.label}</span>
                     {item.id === "workspace" && activeTask && (
-                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">
+                      <span className="relative z-10 ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 animate-pulse">
                         Live
                       </span>
                     )}
                     {item.id === "attacks" && incCount > 0 && (
-                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/25 text-red-300">
+                      <span className="relative z-10 ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/25 text-red-300">
                         {incCount}
                       </span>
                     )}
@@ -254,30 +269,42 @@ export function AppShell({
           </div>
         </header>
 
-        {notice && (
-          <div
-            role="alert"
-            className={`mx-4 lg:mx-7 mt-4 px-4 py-2.5 rounded-lg border flex items-center justify-between gap-3 text-[13px] font-medium ${
-              notice.kind === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-red-50 border-red-200 text-red-800"
-            }`}
-          >
-            <span>{notice.msg}</span>
-            <button
-              type="button"
-              onClick={onDismissNotice}
-              aria-label="Dismiss notice"
-              className="text-current opacity-70 hover:opacity-100"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
         <main className="flex-1 px-4 lg:px-7 py-6 max-w-[1480px] w-full mx-auto">
           {children}
         </main>
+
+        <AnimatePresence>
+          {notice && (
+            <motion.div
+              key={notice.msg}
+              role="alert"
+              initial={{ opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className={`fixed bottom-5 right-5 z-80 max-w-sm px-4 py-3 rounded-xl border shadow-lg flex items-center gap-3 text-[13px] font-medium ${
+                notice.kind === "success"
+                  ? "bg-white border-emerald-200 text-emerald-900"
+                  : "bg-red-50 border-red-200 text-red-900"
+              }`}
+            >
+              {notice.kind === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+              )}
+              <span className="flex-1">{notice.msg}</span>
+              <button
+                type="button"
+                onClick={onDismissNotice}
+                aria-label="Dismiss notice"
+                className="opacity-60 hover:opacity-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <footer className="px-4 lg:px-7 py-3.5 bg-white border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
           <span>

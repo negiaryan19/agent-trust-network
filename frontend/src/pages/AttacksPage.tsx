@@ -77,6 +77,32 @@ export function AttacksPage({
 
   return (
     <div className="space-y-5">
+      {/* Executive Scorecard Strip */}
+      <div className="grid sm:grid-cols-3 gap-3">
+        <ScorePill
+          label="Attack 1 · Impersonation"
+          verdict={lastImp ? (lastImp.rejected ? "Blocked" : "Review") : "Not run"}
+          detail={lastImp ? `Copy vs Scout · Scout unchanged` : "Ed25519 signature check"}
+          tone={lastImp?.rejected ? "ok" : "idle"}
+        />
+        <ScorePill
+          label="Attack 2 · Fake Reviews"
+          verdict={lastFake ? `${lastFake.accepted}/${lastFake.submitted} accepted` : "Not run"}
+          detail={lastFake ? `${lastFake.rejected} rejected · +0 pts` : "11-rule participation check"}
+          tone={lastFake ? "ok" : "idle"}
+        />
+        <ScorePill
+          label="Attack 3 · Bad Work"
+          verdict={
+            lastBadTask
+              ? `Proxy ${proxy?.scores.schedule ?? 55} · Retry #${lastBadTask.attempt}`
+              : "Not run"
+          }
+          detail={lastBadTask ? "BK-17 caught → Planner Lab B" : "Auditor + auto recovery"}
+          tone={lastBadTask ? "ok" : "idle"}
+        />
+      </div>
+
       <div className="grid lg:grid-cols-3 gap-4">
         {/* Attack 1 */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
@@ -401,6 +427,44 @@ function KV({ label, value }: { label: string; value: string }) {
     <div className="py-1 flex justify-between gap-2">
       <span className="text-[#667085]">{label}</span>
       <strong className="text-right tabular-nums">{value}</strong>
+    </div>
+  );
+}
+
+function ScorePill({
+  label,
+  verdict,
+  detail,
+  tone,
+}: {
+  label: string;
+  verdict: string;
+  detail: string;
+  tone: "ok" | "idle";
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 ${
+        tone === "ok"
+          ? "bg-emerald-50 border-emerald-200"
+          : "bg-white border-[#E4E7EC]"
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+          {label}
+        </div>
+        <div className="text-xs text-[#475467] truncate">{detail}</div>
+      </div>
+      <span
+        className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold whitespace-nowrap ${
+          tone === "ok"
+            ? "bg-emerald-600 text-white"
+            : "bg-slate-100 text-slate-600"
+        }`}
+      >
+        {verdict}
+      </span>
     </div>
   );
 }

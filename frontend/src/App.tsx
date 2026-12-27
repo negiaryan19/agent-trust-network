@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import {
   CatalogueModal,
@@ -113,7 +114,15 @@ export default function App() {
         </div>
       ) : (
         <>
-          {route === "overview" && (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={route}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+            >
+              {route === "overview" && (
             <OverviewPage
               state={state}
               onNavigate={navigate}
@@ -231,6 +240,8 @@ export default function App() {
           )}
 
           {route === "audit" && <AuditPage state={state} />}
+            </motion.div>
+          </AnimatePresence>
 
           <TrustPassportDrawer
             agentId={passportId}

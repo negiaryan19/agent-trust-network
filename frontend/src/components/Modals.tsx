@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import type { Catalogue, RelayState, RelayTask, TaskEvent } from "../types/relay";
 import { LabMatrix } from "./LabMatrix";
@@ -14,10 +15,20 @@ function ModalFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-[#101828]/50 backdrop-blur-[1px]">
-      <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
+      onClick={onClose}
+      className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-[#101828]/50 backdrop-blur-[2px]"
+    >
+      <motion.div
         role="dialog"
         aria-modal="true"
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: "easeOut" }}
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[640px] max-h-[86vh] bg-white rounded-2xl border border-[#E4E7EC] shadow-2xl flex flex-col overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between gap-3">
@@ -32,8 +43,8 @@ function ModalFrame({
           </button>
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
