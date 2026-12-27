@@ -1,0 +1,293 @@
+import {
+  Activity,
+  ClipboardCheck,
+  FileText,
+  LayoutGrid,
+  Menu,
+  Network,
+  RotateCcw,
+  ShieldAlert,
+  Users,
+  X,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import type { RelayState, RouteId } from "../types/relay";
+
+const NAV_ITEMS: Array<{
+  id: RouteId;
+  label: string;
+  section: "Platform" | "Verification & Safety";
+  icon: typeof LayoutGrid;
+}> = [
+  { id: "overview", label: "Overview", section: "Platform", icon: LayoutGrid },
+  { id: "workspace", label: "Task Workspace", section: "Platform", icon: ClipboardCheck },
+  { id: "network", label: "Live Network", section: "Platform", icon: Network },
+  { id: "agents", label: "Agent Directory", section: "Platform", icon: Users },
+  { id: "attacks", label: "Attack Lab", section: "Verification & Safety", icon: ShieldAlert },
+  { id: "audit", label: "Audit & Trust", section: "Verification & Safety", icon: FileText },
+];
+
+const TITLES: Record<RouteId, { title: string; crumb: string }> = {
+  overview: { title: "Overview", crumb: "Relay / Platform" },
+  workspace: { title: "Task Workspace", crumb: "Relay / Multi-Agent Collaboration" },
+  network: { title: "Live Agent Network", crumb: "Relay / Topology & Handoffs" },
+  agents: { title: "Agent Directory", crumb: "Relay / Verified Identities" },
+  attacks: { title: "Attack Lab", crumb: "Relay / Security & Recovery" },
+  audit: { title: "Audit & Trust History", crumb: "Relay / Evidence Ledger" },
+};
+
+export function AppShell({
+  route,
+  onNavigate,
+  state,
+  connected,
+  notice,
+  onDismissNotice,
+  onOpenCatalogue,
+  onOpenFresh,
+  onStopActive,
+  children,
+}: {
+  route: RouteId;
+  onNavigate: (r: RouteId) => void;
+  state: RelayState | null;
+  connected: boolean;
+  notice: { msg: string; kind: "error" | "success" } | null;
+  onDismissNotice: () => void;
+  onOpenCatalogue: () => void;
+  onOpenFresh: () => void;
+  onStopActive: () => void;
+  children: ReactNode;
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const activeTask = state?.tasks.find(
+    (t) => t.status === "RUNNING" || t.status === "AWAITING_APPROVAL"
+  );
+  const incCount = state?.incidents.length ?? 0;
+  const ai = state?.ai_status;
+  const meta = TITLES[route];
+
+  const handleNav = (id: RouteId) => {
+    setMobileOpen(false);
+    onNavigate(id);
+  };
+
+  return (
+    <div className="min-h-screen grid lg:grid-cols-[248px_minmax(0,1fr)] bg-[#F5F7FA]">
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-[#101828]/50 z-30 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed lg:sticky top-0 left-0 h-screen w-[248px] bg-[#101828] text-slate-200 flex flex-col border-r border-slate-800 z-40 transition-transform lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => handleNav("overview")}
+            className="flex items-center gap-3 text-left"
+          >
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-900 to-indigo-950 border border-indigo-400/35 grid place-items-center shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 13L11.5 3h5.5L9.5 13H4Z" fill="#818CF8" />
+                <path d="M8.5 21L16 11h5.5L14 21H8.5Z" fill="#FFFFFF" />
+                <circle cx="19" cy="5.5" r="2.2" fill="#34D399" />
+              </svg>
+            </span>
+            <span>
+              <strong className="block text-[17px] leading-tight text-white tracking-tight">
+                Relay
+              </strong>
+              <span className="block text-[11px] text-slate-400">
+                Agent Trust Network
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden text-slate-400 hover:text-white"
+            aria-label="Close navigation"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {(["Platform", "Verification & Safety"] as const).map((section) => (
+            <div key={section} className="mb-3">
+              <div className="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                {section}
+              </div>
+              {NAV_ITEMS.filter((i) => i.section === section).map((item) => {
+                const Icon = item.icon;
+                const active = route === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] font-medium transition ${
+                      active
+                        ? "bg-indigo-600/25 text-white shadow-[inset_3px_0_0_#818cf8]"
+                        : "text-slate-300 hover:bg-[#1D2939] hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-[17px] h-[17px] shrink-0 ${
+                        active ? "text-indigo-300" : "text-slate-400"
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                    {item.id === "workspace" && activeTask && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">
+                        Live
+                      </span>
+                    )}
+                    {item.id === "attacks" && incCount > 0 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/25 text-red-300">
+                        {incCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="px-4 py-4 border-t border-white/10 space-y-2.5">
+          <div
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11.5px] text-slate-200"
+            title={ai?.note}
+          >
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                ai?.mode === "ai_enhanced" ? "bg-emerald-400" : "bg-indigo-400"
+              }`}
+            />
+            <span className="truncate">
+              {ai?.mode === "ai_enhanced"
+                ? `AI · ${ai.model || ai.provider}`
+                : "Offline · TF-IDF"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 px-1 text-[11.5px] text-slate-400">
+            <Activity
+              className={`w-3.5 h-3.5 ${
+                connected ? "text-emerald-400" : "text-red-400"
+              }`}
+            />
+            <span>{connected ? "Loopback · Connected" : "Server unreachable"}</span>
+          </div>
+          <button
+            type="button"
+            disabled={Boolean(activeTask)}
+            onClick={onOpenFresh}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-xs font-semibold text-slate-100 hover:bg-white/10 disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Fresh demo session
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 h-16 bg-white border-b border-[#E4E7EC] px-4 lg:px-7 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+              className="lg:hidden w-9 h-9 rounded-lg border border-[#E4E7EC] grid place-items-center text-[#475467]"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="hidden sm:block text-[11px] font-medium text-[#667085]">
+                {meta.crumb}
+              </div>
+              <h1 className="text-[17px] sm:text-lg font-bold tracking-tight text-[#101828] truncate">
+                {meta.title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden xl:inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#667085] bg-[#F9FAFB] border border-[#E4E7EC]">
+              Synthetic Data Only
+            </span>
+            <button
+              type="button"
+              onClick={onOpenCatalogue}
+              className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#475467] hover:bg-[#F9FAFB]"
+            >
+              Room Data
+            </button>
+            <a
+              href="/api/v1/export"
+              className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#475467] hover:bg-[#F9FAFB]"
+            >
+              Export JSON
+            </a>
+            {activeTask && (
+              <button
+                type="button"
+                onClick={onStopActive}
+                className="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 whitespace-nowrap"
+              >
+                Stop Active Task
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleNav("workspace")}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 whitespace-nowrap"
+            >
+              New Task
+            </button>
+          </div>
+        </header>
+
+        {notice && (
+          <div
+            role="alert"
+            className={`mx-4 lg:mx-7 mt-4 px-4 py-2.5 rounded-lg border flex items-center justify-between gap-3 text-[13px] font-medium ${
+              notice.kind === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-red-50 border-red-200 text-red-800"
+            }`}
+          >
+            <span>{notice.msg}</span>
+            <button
+              type="button"
+              onClick={onDismissNotice}
+              aria-label="Dismiss notice"
+              className="text-current opacity-70 hover:opacity-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 px-4 lg:px-7 py-6 max-w-[1480px] w-full mx-auto">
+          {children}
+        </main>
+
+        <footer className="px-4 lg:px-7 py-3.5 bg-white border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
+          <span>
+            <strong className="text-[#101828]">Relay</strong> — &ldquo;Trust is earned through verified work.&rdquo;
+          </span>
+          <span>
+            {ai?.label || "Offline Mode · TF-IDF Lexical Retrieval"} · Ed25519 · SQLite · Single-process local simulation
+          </span>
+        </footer>
+      </div>
+    </div>
+  );
+}
