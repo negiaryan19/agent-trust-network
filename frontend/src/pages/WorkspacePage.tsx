@@ -98,9 +98,10 @@ export function WorkspacePage({
 
   return (
     <div className="space-y-5">
+      <div className="page-intro"><div><p className="eyebrow">COLLABORATION</p><h2>From request to recommendation.</h2><p>Follow each handoff, inspect the evidence, and make the final call.</p></div><span className="session-label">{state.tasks.length} runs this session</span></div>
       <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs">
         <form
-          className="grid md:grid-cols-[1.8fr_96px_auto_auto_auto] gap-3.5 items-end"
+          className="grid sm:grid-cols-2 2xl:grid-cols-[minmax(180px,1.8fr)_96px_auto_auto_auto] gap-3.5 items-end"
           onSubmit={(e) => {
             e.preventDefault();
             onStartTask();
@@ -117,7 +118,7 @@ export function WorkspacePage({
               id="ws-activity"
               type="text"
               required
-              maxLength={280}
+              maxLength={400}
               value={draft.activity}
               onChange={(e) => setDraft({ ...draft, activity: e.target.value })}
               className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-sm"
@@ -216,7 +217,7 @@ export function WorkspacePage({
         </div>
       </section>
 
-      <div className="grid xl:grid-cols-[260px_minmax(0,1.6fr)_330px] gap-4 items-start">
+      <div className="grid 2xl:grid-cols-[240px_minmax(0,1.6fr)_310px] gap-4 items-start">
         {/* LEFT: Collaborators */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-3">

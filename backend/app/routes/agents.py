@@ -32,6 +32,7 @@ def register_local_agent(db, w: Worker) -> dict:
             MIN_SCORE,
             handler_map[w.capability],
             description=w.description,
+            synthetic_seed=False,
         )
         s["reports"].insert(
             0,
@@ -121,7 +122,7 @@ async def v1_challenge(request: Request, inp: ChallengeInput):
         "public": inp.public_key.lower(),
         "skill": inp.capability,
         "capabilities": [inp.capability, "review"] if inp.capability != "review" else ["review"],
-        "permissions": [TOOLS[inp.capability], "comment"],
+        "permissions": list(dict.fromkeys([TOOLS[inp.capability], "comment"])),
         "scores": (
             {inp.capability: MIN_SCORE}
             if inp.capability == "review"

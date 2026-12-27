@@ -11,8 +11,10 @@ export function AttacksPage({
   onOpenFresh,
   onRefresh,
   onError,
+  busy,
 }: {
   state: RelayState;
+  busy: boolean;
   onRunScenario: (
     name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
   ) => void;
@@ -31,6 +33,13 @@ export function AttacksPage({
   const lastValid = state.reports.find((r) => r.scenario === "valid-review");
   const lastBadTask = state.tasks.find((t) => t.bad);
   const proxy = state.agents["alt-proxy"];
+  const badRejected = Boolean(lastBadTask?.blocked.includes("alt-proxy"));
+  const badRecovered = badRejected && Boolean(lastBadTask?.accepted.schedule);
+  const recoveryDetail = badRecovered
+    ? "Bad proposal rejected · replacement verified"
+    : lastBadTask?.status === "RUNNING"
+      ? badRejected ? "Bad proposal rejected · retry in progress" : "Verifying the submitted work"
+      : lastBadTask ? `Task ${lastBadTask.status.toLowerCase().replaceAll("_", " ")} · no verified recovery` : "Auditor + auto recovery";
   const minScore = state.policy.min_score;
   const eligibleSchedulers = Object.values(state.agents)
     .filter(
@@ -77,6 +86,7 @@ export function AttacksPage({
 
   return (
     <div className="space-y-5">
+      <div className="page-intro"><div><p className="eyebrow">THE SAFETY SANDBOX</p><h2>Trust that holds up under pressure.</h2><p>Test false identities, unearned reviews, and bad work. Follow the evidence.</p></div><span className="session-label">Controlled synthetic scenarios</span></div>
       {/* Executive Scorecard Strip */}
       <div className="grid sm:grid-cols-3 gap-3">
         <ScorePill
@@ -98,8 +108,8 @@ export function AttacksPage({
               ? `Proxy ${proxy?.scores.schedule ?? 55} · Retry #${lastBadTask.attempt}`
               : "Not run"
           }
-          detail={lastBadTask ? "BK-17 caught → Planner Lab B" : "Auditor + auto recovery"}
-          tone={lastBadTask ? "ok" : "idle"}
+          detail={recoveryDetail}
+          tone={badRecovered ? "ok" : "idle"}
         />
       </div>
 
@@ -107,7 +117,7 @@ export function AttacksPage({
         {/* Attack 1 */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <StatusBadge status="FAILED" />
+            <StatusBadge status={lastImp ? (lastImp.rejected ? "BLOCKED" : "WATCH") : "READY"} />
             <span className="font-mono text-[11px] text-[#667085]">
               Ed25519 Signature
             </span>
@@ -121,7 +131,7 @@ export function AttacksPage({
             <strong>Scout</strong> using Copy&rsquo;s own key.
           </p>
           <div className="divide-y divide-[#E4E7EC] text-xs">
-            <KV label="Control Tested" value="Normal verifier check()" />
+            <KV label="Control Tested" value="Identity verification" />
             <KV
               label="Victim Trust (Scout)"
               value={`${state.agents.scout?.scores.interpret ?? 84} / 100`}
@@ -129,7 +139,7 @@ export function AttacksPage({
           </div>
           <button
             type="button"
-            disabled={active}
+            disabled={active || busy}
             onClick={() => onRunScenario("impersonation")}
             className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
           >
@@ -156,7 +166,7 @@ export function AttacksPage({
         {/* Attack 2 */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <StatusBadge status="FAILED" />
+            <StatusBadge status={lastFake ? (lastFake.accepted === 0 ? "BLOCKED" : "WATCH") : "READY"} />
             <span className="font-mono text-[11px] text-[#667085]">
               Participation Check
             </span>
@@ -177,7 +187,7 @@ export function AttacksPage({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={active}
+              disabled={active || busy || !completedTasks.length}
               onClick={() => onRunScenario("fake-reviews")}
               className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
             >
@@ -185,7 +195,7 @@ export function AttacksPage({
             </button>
             <button
               type="button"
-              disabled={active}
+              disabled={active || busy || !completedTasks.length}
               onClick={() => onRunScenario("valid-review")}
               className="px-3 py-2 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#101828] hover:bg-[#F9FAFB] disabled:opacity-45"
             >
@@ -222,7 +232,7 @@ export function AttacksPage({
         {/* Attack 3 */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <StatusBadge status="FAILED" />
+            <StatusBadge status={badRecovered ? "PASSED" : lastBadTask?.status || "READY"} />
             <span className="font-mono text-[11px] text-[#667085]">
               Audit + Recovery
             </span>
@@ -231,7 +241,7 @@ export function AttacksPage({
             3. Bad Work &amp; Auto Recovery
           </h3>
           <p className="text-[13px] text-[#475467]">
-            <strong>Proxy</strong> (valid key, trust {proxy?.scores.schedule ?? 85}) wins discovery normally, submits conflicting <strong>Lab A @ 09:00 (BK-17)</strong>, loses 30 points, and is automatically replaced.
+            In a fresh session, <strong>Proxy</strong> has a valid identity and trust 85. It submits conflicting <strong>Lab A @ 09:00 (BK-17)</strong>. Watch the independent audit, trust penalty, and replacement workflow.
           </p>
           <div className="divide-y divide-[#E4E7EC] text-xs">
             <KV label="Control Tested" value="Independent Auditor + Retry" />
@@ -243,7 +253,7 @@ export function AttacksPage({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={active || !proxyRanksFirst}
+              disabled={active || busy || !proxyRanksFirst}
               onClick={() => onRunScenario("bad-work")}
               className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
             >
@@ -274,19 +284,19 @@ export function AttacksPage({
             </div>
           )}
           {lastBadTask ? (
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+            <div className={`p-3 rounded-lg border text-xs space-y-1 ${badRecovered ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}`}>
               <div className="flex justify-between items-center">
                 <span className="text-emerald-900">Status</span>
                 <StatusBadge status={lastBadTask.status} />
               </div>
-              <KV label="Attempts" value={`${lastBadTask.attempt} (auto-recovered)`} />
+              <KV label="Attempts" value={`${lastBadTask.attempt}${badRecovered ? " (verified recovery)" : ""}`} />
               <KV label="Proxy Trust" value={`${proxy?.scores.schedule} / 100`} />
               <KV
                 label="Recovered"
                 value={
                   lastBadTask.accepted?.schedule?.body?.output?.room
                     ? `Lab ${lastBadTask.accepted.schedule.body.output.room} @ ${lastBadTask.accepted.schedule.body.output.slot}`
-                    : "In progress…"
+                    : lastBadTask.status === "RUNNING" ? "In progress…" : "No verified recovery"
                 }
               />
             </div>
@@ -314,6 +324,7 @@ export function AttacksPage({
                     Reviewer Agent
                   </label>
                   <select
+                    aria-label="Reviewer agent"
                     value={reviewerId}
                     onChange={(e) => setReviewerId(e.target.value)}
                     className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
@@ -330,6 +341,7 @@ export function AttacksPage({
                     Reviewed Author
                   </label>
                   <input
+                    aria-label="Reviewed author"
                     type="text"
                     readOnly
                     value={`${state.agents[defaultAuthor]?.name || defaultAuthor} (schedule)`}
@@ -342,6 +354,7 @@ export function AttacksPage({
                   Artifact ID (edit to test mismatch)
                 </label>
                 <input
+                  aria-label="Artifact ID"
                   type="text"
                   value={artifactId || defaultArtifact}
                   onChange={(e) => setArtifactId(e.target.value)}
@@ -381,7 +394,7 @@ export function AttacksPage({
                 Recent Security Incidents
               </h3>
               <p className="text-xs text-[#667085]">
-                {state.incidents.length} recorded in SQLite
+                {state.incidents.length} recorded in this session
               </p>
             </div>
             <button

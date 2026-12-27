@@ -1,0 +1,14 @@
+.git
+.venv
+.relay*
+.env
+.env.*
+!.env.example
+frontend/node_modules
+frontend/dist
+dist
+**/__pycache__
+.pytest_cache
+**/*.key
+**/*.sqlite*
+**/*.tsbuildinfo

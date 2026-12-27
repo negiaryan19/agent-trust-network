@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import type { AgentPassport } from "../types/relay";
 import { StatusBadge } from "./StatusBadge";
+import { useDialog } from "../hooks/useDialog";
 
 export function TrustPassportDrawer({
   agentId,
@@ -16,6 +17,7 @@ export function TrustPassportDrawer({
 }) {
   const [passport, setPassport] = useState<AgentPassport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useDialog(Boolean(agentId), onClose);
 
   useEffect(() => {
     if (!agentId) {
@@ -39,15 +41,6 @@ export function TrustPassportDrawer({
     };
   }, [agentId]);
 
-  useEffect(() => {
-    if (!agentId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [agentId, onClose]);
-
   const minScore = passport?.policy_min_score ?? 60;
   const isTest =
     passport?.handler === "fault" || passport?.handler === "review";
@@ -63,7 +56,10 @@ export function TrustPassportDrawer({
             onClick={onClose}
             className="fixed inset-0 bg-[#101828]/40 z-50 backdrop-blur-[1px]"
           />
-          <motion.aside
+          <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -285,7 +281,7 @@ export function TrustPassportDrawer({
                 </>
               )}
             </div>
-          </motion.aside>
+          </motion.div>
         </>
       )}
     </AnimatePresence>
