@@ -13,7 +13,7 @@ router = APIRouter(tags=["approvals"])
 async def v1_task_stop(request: Request, tid: str, body: OptionalReason | None = None):
     with request.app.state.db.edit() as s:
         t = _task_or_404(s, tid)
-        decide(s, t, "stop", body.reason if body else "Stopped by operator")
+        decide(s, t, "stop", (body.reason if body else "") or "Stopped by operator")
         return t
 
 
@@ -21,7 +21,7 @@ async def v1_task_stop(request: Request, tid: str, body: OptionalReason | None =
 async def v1_task_approve(request: Request, tid: str, body: OptionalReason | None = None):
     with request.app.state.db.edit() as s:
         t = _task_or_404(s, tid)
-        decide(s, t, "approve", body.reason if body else "Approved by operator")
+        decide(s, t, "approve", (body.reason if body else "") or "Approved by operator")
         return t
 
 

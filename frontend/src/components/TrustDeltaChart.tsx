@@ -13,8 +13,10 @@ import type { TrustEvent } from "../types/relay";
 export function TrustDeltaChart({ events }: { events: TrustEvent[] }) {
   if (!events.length) {
     return (
-      <div className="py-10 text-center text-sm text-[#667085]">
-        No reputation changes recorded yet in this session. Approve a verified task or run Bad Work in Attack Lab.
+      <div className="empty-state text-sm text-[#667085]">
+        <div aria-hidden="true" className="h-12 flex justify-center items-end gap-2 mb-4"><span className="w-5 h-4 bg-indigo-100 rounded-t" /><span className="w-5 h-7 bg-indigo-200 rounded-t" /><span className="w-5 h-11 bg-indigo-300 rounded-t" /><span className="w-5 h-8 bg-indigo-200 rounded-t" /></div>
+        <strong className="block text-[#475467] mb-1">Reputation starts with evidence.</strong>
+        Approve a verified task to see the first trust changes here.
       </div>
     );
   }

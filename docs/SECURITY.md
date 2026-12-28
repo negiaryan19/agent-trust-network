@@ -7,6 +7,7 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 - Local agent private keys live inside `.relay/` (`0600` permissions, SHA-256 hashed filenames) and are excluded from Git and clean source archives.
 - Private keys are never returned by API endpoints (`/api/v1/export`, `/api/v1/agents/{id}`, `/api/state`).
 - Local operator approval simulates owner-to-agent binding; it does not establish external legal identity.
+- Workspace APIs require a local operator session. Sessions are stored in process memory, expire after eight hours, and use HTTP-only, SameSite cookies.
 - Externally enrolled agents (`/api/v1/agents/challenge` + `/enrol`) are marked `external_key: true` and excluded from automatic local dispatch (`"external signing endpoint not connected"`) so Relay never forges a local key for them.
 
 ## 2. Core Controls
@@ -22,6 +23,7 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 | Evidence-Only Reviews | `fake_reviews.py` (`+0` points) | Score inflation / praise farming |
 | Idempotent Trust Engine | `backend/app/core/trust_engine.py`, `database.py` (`UNIQUE event_key`) | Double rewards on repeated approvals or retries |
 | Loopback & Browser Hardening | `backend/app/main.py` (`TrustedHostMiddleware`, Origin check, CSP, `nosniff`, `no-store`) + React escaping | CSRF, host header attacks, XSS |
+| Operator Authentication | `backend/app/auth.py`, `backend/app/routes/auth.py` | Unauthenticated access to workspace state and control endpoints |
 | Strict Request Validation | `backend/app/schemas/*.py` (Pydantic `extra="forbid"`) + non-Monday / evening-PM guards | Mass-assignment of scores, invalid days or AM/PM mismatches |
 
 ## 3. Mandatory Attack Outcomes
@@ -31,6 +33,8 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 3. **Bad Work (`Proxy` -> `Lab A @ 09:00`)**: Identity passes (`Ed25519` valid), independent Auditor catches `BK-17`, proposal preserved as evidence, `Proxy` drops **`85 -> 55 (-30)`** (below `60`), excluded on retry, `Planner` automatically recovers `Lab B @ 09:00`.
 
 ## 4. Known Security Limitations
+- The built-in `operator` / `relay-demo` account exists for the local hackathon demonstration. Set `RELAY_OPERATOR_USERNAME` and `RELAY_OPERATOR_PASSWORD` before any non-demo deployment.
+- Sessions are intentionally process-local and end when the server restarts; there is no password reset or multi-user account administration.
 - Collusion among legitimate participants inside the trust boundary is not fully prevented (though reviews grant `0` direct points).
 - No process/container isolation across handlers in local Python execution.
 - No external KMS/HSM or CA; optional hosted AI mode contacts only the configured provider endpoint.

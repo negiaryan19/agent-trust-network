@@ -1,14 +1,18 @@
 import {
   Activity,
+  ArrowDown,
+  Sparkles,
+  Workflow,
   ArrowRight,
   CheckCircle2,
   Gauge,
+  ListChecks,
   ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import { TrustDeltaChart } from "../components/TrustDeltaChart";
 import { api } from "../services/api";
@@ -22,8 +26,10 @@ export function OverviewPage({
   onLaunchNatural,
   onRunScenario,
   onError,
+  busy,
 }: {
   state: RelayState;
+  busy: boolean;
   onNavigate: (r: RouteId) => void;
   onOpenSamples: () => void;
   onOpenTask: (taskId: string) => void;
@@ -34,36 +40,57 @@ export function OverviewPage({
   const [nlText, setNlText] = useState(
     "Arrange a robotics workshop for 30 students on Monday between 9 AM and 11 AM. We require robotics equipment and an available laboratory."
   );
-  const [preview, setPreview] = useState<any>(null);
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.parseRequest>> | null>(null);
+  const [parsing, setParsing] = useState(false);
+  const previewVersion = useRef(0);
 
   const d = state.dashboard;
   const m = d.metrics;
-  const ai = state.ai_status;
   const hasActive = state.tasks.some(
     (t) => t.status === "RUNNING" || t.status === "AWAITING_APPROVAL"
   );
 
   const handlePreview = async () => {
+    const version = ++previewVersion.current;
+    setParsing(true);
     try {
       const res = await api.parseRequest(nlText);
-      setPreview(res);
+      if (version === previewVersion.current) setPreview(res);
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to parse request");
+      if (version === previewVersion.current) onError(err instanceof Error ? err.message : "Failed to parse request");
+    } finally {
+      setParsing(false);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="grid lg:grid-cols-[1.5fr_1fr] gap-5">
-        <section className="bg-gradient-to-b from-white to-[#F8FAFF] border border-[#E4E7EC] rounded-2xl p-6 shadow-xs">
+    <div className="space-y-6">
+      <div className="page-intro">
+        <div><p className="eyebrow">YOUR AGENT WORKSPACE</p><h2>Coordinate with confidence.</h2>
+          <p>A shared goal. Independent agents. A result you can trust.</p></div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate("judge")}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 shadow-xs"
+          >
+            <ListChecks className="w-4 h-4" />
+            Judge Mode ({state.judge?.completed_count ?? 0}/{state.judge?.total_steps ?? 9})
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          <span className="session-label"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Synthetic demo environment</span>
+        </div>
+      </div>
+      <div className="grid xl:grid-cols-[1.35fr_1fr] gap-5">
+        <section className="request-composer">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 mb-1">
-            Real-World Demo · School Resource Coordination
+            <Sparkles className="inline w-3.5 h-3.5 mr-1.5" /> START SOMETHING TOGETHER
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-[#101828] mb-1.5">
-            Trust is earned through verified work.
+            What should your agents work on?
           </h2>
           <p className="text-[13.5px] text-[#475467] mb-4 max-w-2xl">
-            Enter a natural-language workshop request. Relay automatically discovers verified agents, executes signed handoffs, independently audits constraints, and pauses for human approval.
+            Describe your workshop. Relay will find the right agents, check their work, and bring the final recommendation to you.
           </p>
           <form
             className="space-y-3"
@@ -77,44 +104,49 @@ export function OverviewPage({
                 htmlFor="ov-nl-input"
                 className="block text-xs font-semibold text-[#475467] mb-1.5"
               >
-                Teacher Request
+                Workshop request
               </label>
               <textarea
                 id="ov-nl-input"
-                rows={3}
+                rows={4}
+                required
+                minLength={3}
                 maxLength={400}
                 value={nlText}
-                onChange={(e) => setNlText(e.target.value)}
+                onChange={(e) => { setNlText(e.target.value); setPreview(null); previewVersion.current++; }}
                 className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-[13.5px]"
               />
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="submit"
-                disabled={hasActive}
+                disabled={hasActive || busy}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
               >
-                Launch Collaborating Agents
+                {busy ? "Starting…" : "Launch agents"}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={handlePreview}
+                disabled={parsing || !nlText.trim()}
                 className="px-3.5 py-2 rounded-lg border border-[#E4E7EC] bg-white text-xs font-semibold text-[#475467] hover:bg-[#F9FAFB]"
               >
-                Preview Intent Extraction
+                {parsing ? "Reading request…" : "Preview request"}
               </button>
               <button
                 type="button"
                 onClick={onOpenSamples}
                 className="px-3.5 py-2 rounded-lg border border-[#E4E7EC] bg-white text-xs font-semibold text-[#475467] hover:bg-[#F9FAFB]"
               >
-                7 Sample Cases
+                Browse examples
               </button>
             </div>
+            {hasActive && <p className="text-xs text-amber-700">A task is in progress. Finish or stop it in the workspace before starting another.</p>}
             {preview && (
               <div className="p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] text-xs">
-                <strong>Parsed ({preview.extracted.mode}):</strong> Activity:{" "}
+                {preview.extracted.needs_clarification && <p className="mb-2 font-medium text-amber-800">{preview.extracted.clarification_reason}</p>}
+                <strong>Preview:</strong> Activity:{" "}
                 <span className="font-mono">
                   {preview.scout_match.activity || preview.scout_match.status}
                 </span>{" "}
@@ -129,37 +161,34 @@ export function OverviewPage({
           </form>
         </section>
 
-        <section className="bg-white border border-[#E4E7EC] rounded-2xl p-6 shadow-xs flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h3 className="text-[15px] font-bold text-[#101828]">
-                Execution Mode &amp; Health
-              </h3>
-              <StatusBadge
-                status={d.network_health === "Healthy" ? "VERIFIED" : "WATCH"}
-              />
-            </div>
-            <p className="text-xs font-semibold text-[#475467] mb-1.5">{ai.label}</p>
-            <p className="text-[12.5px] text-[#667085]">{ai.note}</p>
+        <section className="network-preview">
+          <div className="flex justify-between items-center gap-3">
+            <span className="eyebrow !text-indigo-200">BUILT ON VERIFIED WORK</span>
+            <span className="text-[11px] flex items-center gap-1.5 text-slate-300"><span className={`w-1.5 h-1.5 rounded-full ${d.network_health === "Healthy" ? "bg-emerald-400" : "bg-amber-400"}`} />{d.network_health}</span>
           </div>
-          <div className="divide-y divide-[#E4E7EC] text-[12.5px]">
-            <KV label="Trust threshold (MIN_SCORE)" value={String(state.policy.min_score)} />
-            <KV
-              label="Verified approval reward"
-              value={`+${state.policy.reward}`}
-              cls="text-emerald-700"
-            />
-            <KV
-              label="Bad-work penalty"
-              value={`-${state.policy.penalty}`}
-              cls="text-red-700"
-            />
-            <KV label="Auto-recovery retries" value={String(state.policy.max_retries)} />
+          <h3 className="text-xl font-semibold tracking-tight mt-4">Three minds. One shared goal.</h3>
+          <p className="text-xs text-slate-400 mt-1">A verified handoff at every step.</p>
+          <div className="network-pipeline">
+            {[
+              {id: "scout", role: "Understand", description: "Turns your request into requirements", color: "bg-indigo-400"},
+              {id: "planner", role: "Plan", description: "Finds the best available laboratory", color: "bg-sky-400"},
+              {id: "auditor", role: "Verify", description: "Independently checks the proposal", color: "bg-emerald-400"},
+            ].map((step, index) => (
+              <div key={step.id}>
+                {index > 0 && <ArrowDown className="w-3 h-3 text-slate-500 ml-5 my-1" />}
+                <button type="button" onClick={() => onNavigate("network")} className="pipeline-agent">
+                  <span className={`pipeline-avatar ${step.color}`}>{index + 1}</span>
+                  <span className="flex-1 text-left"><strong className="block text-xs font-semibold">{step.role}<span className="font-normal text-slate-400 ml-2">{state.agents[step.id]?.name || step.id}</span></strong><span className="block text-[11px] text-slate-400 mt-0.5">{step.description}</span></span>
+                  <span className="text-xs font-mono text-slate-300">{state.agents[step.id]?.scores[state.agents[step.id]?.skill] ?? "—"}<span className="text-slate-500 text-[10px]"> /100</span></span>
+                </button>
+              </div>
+            ))}
           </div>
+          <div className="flex items-center gap-2 text-xs text-indigo-100 mt-4 pt-4 border-t border-white/10"><ShieldCheck className="w-4 h-4 text-emerald-300" />You approve. Then trust is earned.</div>
         </section>
       </div>
 
-      <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+      <section className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3.5">
         <KPI label="Registered Agents" value={m.total_agents} sub={`${m.legitimate_agents} legitimate · ${m.test_agents} test`} icon={Users} accent="border-t-slate-400" onClick={() => onNavigate("agents")} />
         <KPI label="Available Now" value={m.available_agents} sub={`${m.quarantined_agents} quarantined`} cls="text-blue-600" icon={Activity} accent="border-t-blue-500" onClick={() => onNavigate("agents")} />
         <KPI label="Active Tasks" value={m.active_tasks} sub={`${m.total_tasks} total in session`} cls="text-indigo-600" icon={Gauge} accent="border-t-indigo-500" onClick={() => onNavigate("workspace")} />
@@ -191,7 +220,7 @@ export function OverviewPage({
                 Recent Task Activity
               </h2>
               <p className="text-xs text-[#667085]">
-                Persisted in SQLite across page refreshes
+                Follow each request from first handoff to final approval
               </p>
             </div>
             <button
@@ -228,16 +257,17 @@ export function OverviewPage({
               ))}
             </div>
           ) : (
-            <div className="py-10 text-center">
+            <div className="empty-state">
+              <Workflow className="w-9 h-9 mx-auto mb-3 text-indigo-300" />
               <p className="text-sm text-[#667085] mb-3">
-                No tasks executed yet in this session.
+                Your next collaboration starts here.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate("workspace")}
                 className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
               >
-                Go to Task Workspace
+                Create your first task
               </button>
             </div>
           )}
@@ -250,7 +280,7 @@ export function OverviewPage({
                 Reputation Delta History
               </h2>
               <p className="text-xs text-[#667085]">
-                Verified rewards and audit penalties (Recharts)
+                How verified work changes agent reputation
               </p>
             </div>
             <button
@@ -269,10 +299,10 @@ export function OverviewPage({
         <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
           <div>
             <h2 className="text-[15px] font-bold text-[#101828]">
-              Mandatory Security Demonstrations
+              Put trust to the test
             </h2>
             <p className="text-xs text-[#667085]">
-              Run live defensive verification scenarios against local synthetic identities
+              Explore three controlled scenarios in the safety sandbox
             </p>
           </div>
           <button
@@ -306,6 +336,7 @@ export function OverviewPage({
                 ? "0/3 Accepted"
                 : "Ready"
             }
+            disabled={busy || m.completed_tasks === 0}
             onClick={() => onRunScenario("fake-reviews")}
           />
           <AttackShortcut
@@ -313,7 +344,7 @@ export function OverviewPage({
             title="Bad Work + Auto Recovery"
             desc="Proxy triggers BK-17; Planner recovers Lab B."
             done={Boolean(state.tasks.find((t) => t.bad && t.attempt > 1))}
-            disabled={hasActive}
+            disabled={hasActive || busy}
             statusLabel={
               state.tasks.find((t) => t.bad && t.attempt > 1)
                 ? "Recovered"
@@ -391,7 +422,7 @@ function KPI({
       whileHover={{ y: -2 }}
       transition={{ duration: 0.14 }}
       onClick={onClick}
-      className={`text-left bg-white border border-[#E4E7EC] border-t-2 ${accent} rounded-xl p-4 shadow-xs hover:shadow-sm hover:border-[#D0D5DD] transition`}
+      className={`metric-card ${accent}`}
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span className="text-xs font-medium text-[#667085]">{label}</span>
@@ -402,22 +433,5 @@ function KPI({
       </div>
       <div className="text-[11px] text-[#667085] mt-1">{sub}</div>
     </motion.button>
-  );
-}
-
-function KV({
-  label,
-  value,
-  cls = "",
-}: {
-  label: string;
-  value: string;
-  cls?: string;
-}) {
-  return (
-    <div className="py-2 flex items-center justify-between gap-2">
-      <span className="text-[#667085]">{label}</span>
-      <strong className={`font-mono tabular-nums ${cls}`}>{value}</strong>
-    </div>
   );
 }

@@ -44,10 +44,9 @@ async def v1_parse(inp: ParseInput):
 
 
 @router.post("/api/v1/tasks")
-async def v1_create_task(request: Request):
-    payload = await request.json()
-    if isinstance(payload, dict) and "request" in payload:
-        nl = NaturalJob.model_validate(payload)
+async def v1_create_task(request: Request, payload: NaturalJob | Job):
+    if isinstance(payload, NaturalJob):
+        nl = payload
         extracted = await asyncio.to_thread(
             extract_request,
             nl.request,
@@ -58,7 +57,7 @@ async def v1_create_task(request: Request):
             raise ValueError(
                 f"Only Monday slots are available in the synthetic catalogue (received {extracted['day']})."
             )
-        if not nl.allowed and extracted.get("needs_clarification"):
+        if extracted.get("needs_clarification"):
             raise ValueError(
                 extracted.get("clarification_reason")
                 or "Clarify the requested time slot (09:00, 10:00, or 11:00)."
@@ -70,8 +69,7 @@ async def v1_create_task(request: Request):
             manual=nl.manual,
         )
         return request.app.state.launch(job, ai_info=extracted)
-    job = Job.model_validate(payload)
-    return request.app.state.launch(job)
+    return request.app.state.launch(payload)
 
 
 @router.post("/api/tasks", include_in_schema=False)
@@ -108,6 +106,7 @@ async def v1_task_artifacts(request: Request, tid: str):
 
 @router.post("/api/v1/tasks/{tid}/step")
 async def v1_task_step(request: Request, tid: str):
+    _task_or_404(request.app.state.db.read(), tid)
     await request.app.state.advance(tid, False)
     return _task_or_404(request.app.state.db.read(), tid)
 

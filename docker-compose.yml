@@ -8,6 +8,14 @@ services:
     environment:
       RELAY_HOME: /app/.relay
       RELAY_LLM_PROVIDER: ${RELAY_LLM_PROVIDER:-offline}
+      RELAY_LLM_MODEL: ${RELAY_LLM_MODEL:-}
+      RELAY_OLLAMA_URL: ${RELAY_OLLAMA_URL:-http://host.docker.internal:11434}
+      RELAY_LLM_BASE_URL: ${RELAY_LLM_BASE_URL:-}
+      RELAY_LLM_API_KEY: ${RELAY_LLM_API_KEY:-}
+      RELAY_OPERATOR_USERNAME: ${RELAY_OPERATOR_USERNAME:-operator}
+      RELAY_OPERATOR_PASSWORD: ${RELAY_OPERATOR_PASSWORD:-relay-demo}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - relay_state:/app/.relay
     restart: unless-stopped

@@ -32,6 +32,15 @@ class Registry:
         return {"purpose": "enrol", "nonce": nonce, "profile": profile}
 
     def enrol(self, agents: dict, proof: dict, signature: str):
+        if (
+            not isinstance(proof, dict)
+            or not isinstance(proof.get("profile"), dict)
+            or not isinstance(proof.get("nonce"), str)
+            or proof.get("purpose") != "enrol"
+            or not isinstance(proof["profile"].get("id"), str)
+            or not isinstance(proof["profile"].get("public"), str)
+        ):
+            raise ValueError("Malformed enrolment proof")
         profile = proof["profile"]
         uid = profile["id"]
         if (
@@ -62,6 +71,7 @@ class Registry:
         score: int,
         handler: str,
         description: str | None = None,
+        synthetic_seed: bool = True,
     ):
         key = self.key(uid)
         profile = {
@@ -73,11 +83,11 @@ class Registry:
             "public": key.public_key().public_bytes_raw().hex(),
             "skill": skill,
             "capabilities": [skill, "review"] if skill != "review" else ["review"],
-            "permissions": [TOOLS[skill], "comment"],
+            "permissions": list(dict.fromkeys([TOOLS[skill], "comment"])),
             "scores": {skill: score},
             "description": description or DESCRIPTIONS[skill],
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "synthetic_seed": True,
+            "synthetic_seed": synthetic_seed,
             "completed_tasks": 0,
             "failed_tasks": 0,
             "verification_history": [],

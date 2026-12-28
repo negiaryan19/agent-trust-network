@@ -10,7 +10,7 @@ fi
 cp backend/requirements.txt .venv/relay-installed.txt
 
 if command -v npm >/dev/null 2>&1; then
-  (cd frontend && npm install && npm run build)
+  (cd frontend && npm ci && npm run build)
 else
   echo "Warning: npm not found; skipping frontend build." >&2
 fi
