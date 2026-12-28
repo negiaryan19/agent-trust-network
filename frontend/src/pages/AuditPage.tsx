@@ -25,6 +25,8 @@ export function AuditPage({ state }: { state: RelayState }) {
   });
 
   return (
+    <div className="space-y-5">
+      <div className="page-intro"><div><p className="eyebrow">ACCOUNTABILITY</p><h2>Every decision leaves a trail.</h2><p>Inspect the work, follow reputation changes, and take the evidence with you.</p></div></div>
     <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -32,14 +34,14 @@ export function AuditPage({ state }: { state: RelayState }) {
             Persistent Evidence &amp; Trust Ledger
           </h2>
           <p className="text-xs text-[#667085]">
-            Session <span className="font-mono">{state.id.slice(0, 12)}</span> · Backed by SQLite transactional snapshots &amp; 10 normalized tables
+            Session <span className="font-mono">{state.id.slice(0, 12)}</span> · Saved locally across sessions
           </p>
         </div>
         <a
           href="/api/v1/export"
           className="px-3 py-1.5 rounded-lg border border-[#E4E7EC] text-xs font-semibold text-[#475467] hover:bg-[#F9FAFB]"
         >
-          Export Sanitized JSON
+          Export evidence
         </a>
       </div>
 
@@ -55,6 +57,7 @@ export function AuditPage({ state }: { state: RelayState }) {
           <button
             key={key}
             type="button"
+            aria-pressed={tab === key}
             onClick={() => setTab(key)}
             className={`px-3.5 py-2.5 text-[13px] font-semibold border-b-2 whitespace-nowrap transition ${
               tab === key
@@ -71,6 +74,7 @@ export function AuditPage({ state }: { state: RelayState }) {
         <>
           <div className="flex flex-wrap gap-2">
             <input
+              aria-label="Search audit log"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -78,6 +82,7 @@ export function AuditPage({ state }: { state: RelayState }) {
               className="rounded-lg border border-[#D0D5DD] px-3 py-1.5 text-xs w-full sm:w-60"
             />
             <select
+              aria-label="Filter by actor"
               value={actor}
               onChange={(e) => setActor(e.target.value)}
               className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs"
@@ -90,6 +95,7 @@ export function AuditPage({ state }: { state: RelayState }) {
               ))}
             </select>
             <select
+              aria-label="Filter by outcome"
               value={outcome}
               onChange={(e) => setOutcome(e.target.value)}
               className="rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs"
@@ -253,5 +259,6 @@ export function AuditPage({ state }: { state: RelayState }) {
         </div>
       )}
     </section>
+    </div>
   );
 }

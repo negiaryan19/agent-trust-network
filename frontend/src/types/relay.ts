@@ -1,5 +1,6 @@
 export type RouteId =
   | "overview"
+  | "judge"
   | "workspace"
   | "network"
   | "agents"
@@ -22,7 +23,34 @@ export interface AgentProfile {
   approved: boolean;
   quarantined: boolean;
   online: boolean;
+  synthetic_seed?: boolean;
   external_key?: boolean;
+  external_endpoint?: string | null;
+  transport?: "local" | "http_external" | "external_unconnected" | string;
+  trial_passed?: boolean;
+  health_ok?: boolean;
+  health_checked_at?: string | null;
+  external_unavailable_reason?: string | null;
+  key_version?: number;
+  revoked_keys?: Array<{
+    version: number;
+    public_key: string;
+    fingerprint: string;
+    revoked_at: string;
+    reason: string;
+  }>;
+  probation_capabilities?: string[];
+  trial_evidence?: {
+    passed: boolean;
+    capability: string;
+    checked_at: string;
+    cases: Array<{
+      case: string;
+      passed: boolean;
+      message_id: string;
+      signature_prefix: string;
+    }>;
+  } | null;
   created_at?: string;
   completed_tasks?: number;
   failed_tasks?: number;
@@ -254,6 +282,68 @@ export interface RelayDashboard {
   recent_incidents: SecurityIncident[];
 }
 
+export interface JudgeStep {
+  id: string;
+  number: number;
+  title: string;
+  description: string;
+  expected: string;
+  actual: string;
+  proof: string;
+  trust_delta: string;
+  status: "completed" | "in_progress" | "pending" | "attention";
+  evidence_route: RouteId;
+  evidence_ref: string | null;
+  task_id: string | null;
+}
+
+export interface JudgeScorecard {
+  verified_identities: number;
+  total_identities: number;
+  signatures_checked: number;
+  signature_breakdown: string;
+  attacks_contained: number;
+  attacks_total: number;
+  advanced_contained?: number;
+  advanced_total?: number;
+  total_attacks_contained?: number;
+  blocked_incidents: number;
+  fake_trust_gained: number;
+  recovery_attempts: number;
+  successful_recoveries: number;
+  human_decisions: number;
+  evidence_exported: boolean;
+  evidence_exports_count: number;
+  signed_bundle_ready: boolean;
+  network_fingerprint?: string | null;
+  verify_command?: string;
+  evidence_status: string;
+  evidence_note: string;
+}
+
+export interface JudgeStatus {
+  session_id: string;
+  completed_count: number;
+  total_steps: number;
+  percent_complete: number;
+  current_step: number;
+  ready_for_verdict: boolean;
+  inspected_agents: string[];
+  evidence_exports_count: number;
+  normal_task_id: string | null;
+  normal_task_status: string | null;
+  bad_task_id: string | null;
+  bad_task_status: string | null;
+  steps: JudgeStep[];
+  advanced_attacks?: {
+    collusion: Record<string, any> | null;
+    late_cheat: Record<string, any> | null;
+    contained: number;
+    total: number;
+  };
+  scorecard: JudgeScorecard;
+}
+
 export interface RelayState {
   id: string;
   agents: Record<string, AgentProfile>;
@@ -274,4 +364,5 @@ export interface RelayState {
     tools: Record<string, string>;
   };
   dashboard: RelayDashboard;
+  judge: JudgeStatus;
 }

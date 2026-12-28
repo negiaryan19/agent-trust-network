@@ -3,6 +3,14 @@ import { useState } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import type { RelayState } from "../types/relay";
 
+function isAvailable(a: RelayState["agents"][string]): boolean {
+  if (a.quarantined || !a.online || a.handler === "fault") return false;
+  if (a.external_key) {
+    return Boolean(a.external_endpoint && a.trial_passed && a.health_ok);
+  }
+  return true;
+}
+
 export function AgentsPage({
   state,
   onOpenRegister,
@@ -22,14 +30,9 @@ export function AgentsPage({
 
   const filtered = Object.values(state.agents).filter((a) => {
     if (cap && !(a.capabilities || [a.skill]).includes(cap)) return false;
-    if (
-      avail === "online" &&
-      (a.quarantined || !a.online || a.external_key || a.handler === "fault")
-    )
-      return false;
+    if (avail === "online" && !isAvailable(a)) return false;
     if (avail === "quarantined" && !a.quarantined) return false;
-    if (avail === "offline" && a.handler !== "fault" && a.online && !a.external_key)
-      return false;
+    if (avail === "offline" && (a.quarantined || isAvailable(a))) return false;
     if ((a.scores[a.skill] ?? 0) < minTrust) return false;
     if (search) {
       const hay = `${a.name} ${a.id} ${a.owner} ${a.skill} ${a.description}`.toLowerCase();
@@ -40,15 +43,18 @@ export function AgentsPage({
 
   return (
     <div className="space-y-4">
+      <div className="page-intro"><div><p className="eyebrow">THE PEOPLE BEHIND THE AGENTS</p><h2>Meet your network.</h2><p>Every identity has an owner. Every reputation has evidence.</p></div><span className="session-label">{filtered.length} of {Object.keys(state.agents).length} agents</span></div>
       <section className="bg-white border border-[#E4E7EC] rounded-xl p-4 shadow-xs flex flex-wrap gap-2.5 items-center">
         <input
           type="search"
+          aria-label="Search agents"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name, ID, owner…"
           className="rounded-lg border border-[#D0D5DD] px-3 py-2 text-xs w-full sm:w-64"
         />
         <select
+          aria-label="Filter by capability"
           value={cap}
           onChange={(e) => setCap(e.target.value)}
           className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
@@ -60,6 +66,7 @@ export function AgentsPage({
           <option value="review">review</option>
         </select>
         <select
+          aria-label="Filter by availability"
           value={avail}
           onChange={(e) => setAvail(e.target.value)}
           className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
@@ -70,6 +77,7 @@ export function AgentsPage({
           <option value="offline">Offline / Fault Test</option>
         </select>
         <select
+          aria-label="Minimum trust score"
           value={minTrust}
           onChange={(e) => setMinTrust(Number(e.target.value))}
           className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
@@ -86,6 +94,8 @@ export function AgentsPage({
           <Plus className="w-3.5 h-3.5" /> Register Agent
         </button>
       </section>
+
+      {!filtered.length && <div className="empty-state"><h3 className="font-semibold mb-1">No agents match these filters</h3><p className="text-sm text-slate-500 mb-3">Try a different name, capability, or trust score.</p><button type="button" className="text-sm text-indigo-600 font-semibold" onClick={() => { setSearch(""); setCap(""); setAvail(""); setMinTrust(0); }}>Clear filters</button></div>}
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filtered.map((a) => {
@@ -132,13 +142,42 @@ export function AgentsPage({
                   status={
                     a.quarantined
                       ? "QUARANTINED"
-                      : a.external_key || a.handler === "fault"
+                      : !isAvailable(a)
                         ? "OFFLINE"
                         : a.approved
                           ? "VERIFIED"
                           : "PENDING"
                   }
                 />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                    a.external_endpoint
+                      ? "bg-sky-50 text-sky-700 border-sky-200"
+                      : a.external_key
+                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                        : "bg-slate-50 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {a.external_endpoint
+                    ? "External HTTP"
+                    : a.external_key
+                      ? "External (no endpoint)"
+                      : "Local Process"}
+                </span>
+                {a.external_endpoint && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                      a.trial_passed
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    {a.trial_passed ? "Trial Passed" : "Trial Pending"}
+                  </span>
+                )}
               </div>
 
               <p className="text-xs text-[#475467] min-h-[34px]">

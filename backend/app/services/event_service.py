@@ -32,6 +32,9 @@ def ensure_defaults(state: dict) -> dict:
     state.setdefault("trust_events", [])
     state.setdefault("audit_events", [])
     state.setdefault("review_attempts", [])
+    judge = state.setdefault("judge", {})
+    judge.setdefault("inspected_agents", [])
+    judge.setdefault("evidence_exports", [])
     return state
 
 

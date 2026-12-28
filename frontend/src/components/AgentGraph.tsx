@@ -116,24 +116,59 @@ export function AgentGraph({
       };
     };
 
-    let maxBottom = 260;
+    let maxBottom = 340;
+    const makeHeader = (id: string, text: string, x: number, y: number, w = 176): Node => ({
+      id,
+      position: { x, y },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      style: {
+        width: w,
+        padding: "4px 8px",
+        border: "1px solid #E4E7EC",
+        borderRadius: 999,
+        background: "#FFFFFF",
+        color: "#667085",
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: "0.06em",
+        textAlign: "center",
+        pointerEvents: "none",
+      },
+      data: { label: text },
+    });
+    outNodes.push(makeHeader("hdr-1", "1. INTERPRET", 20, -34));
+    outNodes.push(makeHeader("hdr-2", "2. SCHEDULE", 370, -34));
+    outNodes.push(makeHeader("hdr-3", "3. VERIFY", 720, -34));
     scouts.forEach((a, i) => {
-      const y = 110 + i * 110;
-      outNodes.push(makeNode(a, 30, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = 160 + i * 130;
+      outNodes.push(makeNode(a, 20, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
     schedulers.forEach((a, i) => {
-      const y = schedulers.length <= 2 ? 70 + i * 120 : 20 + i * 105;
-      outNodes.push(makeNode(a, 300, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = schedulers.length <= 2 ? 95 + i * 150 : 12 + i * 138;
+      outNodes.push(makeNode(a, 370, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
     auditors.forEach((a, i) => {
-      const y = 110 + i * 110;
-      outNodes.push(makeNode(a, 570, y));
-      maxBottom = Math.max(maxBottom, y + 95);
+      const y = 160 + i * 130;
+      outNodes.push(makeNode(a, 720, y));
+      maxBottom = Math.max(maxBottom, y + 100);
     });
+    if (testReviewers.length > 0) {
+      outNodes.push(
+        makeHeader("hdr-test", "ISOLATED TEST IDENTITIES", 20, maxBottom + 10, 220)
+      );
+    }
     testReviewers.forEach((a, i) => {
-      outNodes.push(makeNode(a, 30 + (i % 4) * 195, maxBottom + 36 + Math.floor(i / 4) * 105));
+      outNodes.push(
+        makeNode(
+          a,
+          20 + (i % 4) * 218,
+          maxBottom + 48 + Math.floor(i / 4) * 112
+        )
+      );
     });
 
     const outEdges: Edge[] = [];
@@ -221,12 +256,12 @@ export function AgentGraph({
   }, [state.agents, task, showTests, minScore]);
 
   return (
-    <div className="h-[460px] w-full bg-[#FAFBFC]">
+    <div className="h-[510px] w-full bg-[#FAFBFC]">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         fitView
-        fitViewOptions={{ padding: 0.16 }}
+        fitViewOptions={{ padding: 0.2 }}
         onNodeClick={(_e, node) => onSelectAgent(node.id)}
       >
         <Background color="#D0D5DD" gap={20} size={1} />

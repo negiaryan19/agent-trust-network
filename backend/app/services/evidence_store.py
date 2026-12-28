@@ -3,10 +3,24 @@
 from fastapi import HTTPException
 
 from ..ai.provider import get_ai_status
+from ..core.discovery import discover
 from ..core.policy import MAX_RETRIES, MIN_SCORE, PENALTY, REWARD, TOOLS
 from ..identity.authorization import public_agent
 from .event_service import ensure_defaults
+from .judge_service import build_judge_status
 from .scheduling import DATA
+
+
+def agent_is_available(a: dict) -> bool:
+    if not a.get("online", True) or a.get("quarantined") or a.get("handler") == "fault":
+        return False
+    if a.get("external_key"):
+        return bool(
+            a.get("external_endpoint")
+            and a.get("trial_passed")
+            and a.get("health_ok")
+        )
+    return True
 
 
 def build_passport(state: dict, agent_id: str) -> dict:
@@ -66,7 +80,15 @@ def build_passport(state: dict, agent_id: str) -> dict:
             if base["quarantined"]
             else (
                 "OFFLINE"
-                if base.get("external_key") or not base.get("online", True)
+                if not base.get("online", True)
+                or (
+                    base.get("external_key")
+                    and not (
+                        base.get("external_endpoint")
+                        and base.get("trial_passed")
+                        and base.get("health_ok")
+                    )
+                )
                 else "ONLINE"
             )
         ),
@@ -96,14 +118,7 @@ def build_dashboard(state: dict) -> dict:
         1 for t in tasks if t["status"] in ("RUNNING", "AWAITING_APPROVAL")
     )
     completed_tasks = sum(1 for t in tasks if t["status"] == "COMPLETED")
-    available_agents = sum(
-        1
-        for a in agents
-        if a.get("online", True)
-        and not a.get("quarantined")
-        and not a.get("external_key")
-        and a.get("handler") != "fault"
-    )
+    available_agents = sum(1 for a in agents if agent_is_available(a))
     return {
         "session_id": state["id"],
         "ai_status": get_ai_status(),
@@ -141,11 +156,8 @@ def build_dashboard(state: dict) -> dict:
         },
         "network_health": (
             "Healthy"
-            if all(
-                not a.get("quarantined")
-                for a in agents
-                if a.get("handler") == "auditor"
-            )
+            if all(discover(state["agents"], capability, [], False)[0]
+                   for capability in ("interpret", "schedule", "verify"))
             else "Degraded"
         ),
         "recent_trust_events": state.get("trust_events", [])[:8],
@@ -165,7 +177,7 @@ def build_dashboard(state: dict) -> dict:
     }
 
 
-def enrich_state(raw_state: dict) -> dict:
+def enrich_state(raw_state: dict, *, network_identity: dict | None = None) -> dict:
     s = ensure_defaults(raw_state)
     return {
         **s,
@@ -180,4 +192,5 @@ def enrich_state(raw_state: dict) -> dict:
             "tools": TOOLS,
         },
         "dashboard": build_dashboard(s),
+        "judge": build_judge_status(s, network_identity=network_identity),
     }

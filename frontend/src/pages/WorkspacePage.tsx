@@ -1,4 +1,5 @@
 import { CheckCircle2, Plus, ShieldCheck, XCircle } from "lucide-react";
+import { motion } from "motion/react";
 import { LabMatrix } from "../components/LabMatrix";
 import { StatusBadge } from "../components/StatusBadge";
 import type { RelayState, RelayTask, TaskEvent } from "../types/relay";
@@ -97,9 +98,10 @@ export function WorkspacePage({
 
   return (
     <div className="space-y-5">
+      <div className="page-intro"><div><p className="eyebrow">COLLABORATION</p><h2>From request to recommendation.</h2><p>Follow each handoff, inspect the evidence, and make the final call.</p></div><span className="session-label">{state.tasks.length} runs this session</span></div>
       <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs">
         <form
-          className="grid md:grid-cols-[1.8fr_96px_auto_auto_auto] gap-3.5 items-end"
+          className="grid sm:grid-cols-2 2xl:grid-cols-[minmax(180px,1.8fr)_96px_auto_auto_auto] gap-3.5 items-end"
           onSubmit={(e) => {
             e.preventDefault();
             onStartTask();
@@ -116,7 +118,7 @@ export function WorkspacePage({
               id="ws-activity"
               type="text"
               required
-              maxLength={280}
+              maxLength={400}
               value={draft.activity}
               onChange={(e) => setDraft({ ...draft, activity: e.target.value })}
               className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-sm"
@@ -188,7 +190,7 @@ export function WorkspacePage({
           <span>
             Relay discovers agents automatically via Ed25519 identity, capability, permission, and trust ≥ {minScore}.
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={onOpenSamples}
@@ -201,7 +203,7 @@ export function WorkspacePage({
                 value={t?.id || ""}
                 onChange={(e) => onSelectTask(e.target.value)}
                 aria-label="Select task run"
-                className="rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11.5px]"
+                className="w-full min-w-0 max-w-full rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11.5px] sm:w-auto sm:max-w-[340px]"
               >
                 {state.tasks.map((tk) => (
                   <option key={tk.id} value={tk.id}>
@@ -215,7 +217,7 @@ export function WorkspacePage({
         </div>
       </section>
 
-      <div className="grid xl:grid-cols-[260px_minmax(0,1.6fr)_330px] gap-4 items-start">
+      <div className="grid 2xl:grid-cols-[240px_minmax(0,1.6fr)_310px] gap-4 items-start">
         {/* LEFT: Collaborators */}
         <section className="bg-white border border-[#E4E7EC] rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-3">
@@ -318,6 +320,7 @@ export function WorkspacePage({
 
           {t ? (
             <>
+              <PipelineStepper task={t} />
               <div className={`rounded-xl border p-4 mb-4 ${bannerCls}`}>
                 <h3 className="text-lg font-bold tracking-tight text-[#101828]">
                   {headline}
@@ -327,7 +330,7 @@ export function WorkspacePage({
                   <span className="font-mono">{t.request.allowed.join(", ")}</span> ·
                   Attempt <strong>{t.attempt}</strong>
                   {t.bad && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                    <span className="ml-2 inline-flex whitespace-nowrap px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
                       Bad-Work Test
                     </span>
                   )}
@@ -377,9 +380,12 @@ export function WorkspacePage({
                   .map((ev, i) => ({ ev, i }))
                   .reverse()
                   .map(({ ev, i }) => (
-                    <button
+                    <motion.button
                       key={ev.id}
                       type="button"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.16 }}
                       onClick={() => onOpenEvent(ev)}
                       className="w-full py-3 px-2 rounded-lg hover:bg-[#F9FAFB] flex items-start gap-3 text-left"
                     >
@@ -405,7 +411,7 @@ export function WorkspacePage({
                       <span className="font-mono text-[11px] text-[#667085] whitespace-nowrap pt-0.5">
                         {new Date(ev.time).toLocaleTimeString("en-GB")}
                       </span>
-                    </button>
+                    </motion.button>
                   ))}
               </div>
             </>
@@ -520,6 +526,110 @@ export function WorkspacePage({
           </section>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PipelineStepper({ task }: { task: RelayTask }) {
+  const hasInterpret = Boolean(task.accepted?.interpret);
+  const hasSchedule = Boolean(task.accepted?.schedule || task.proposal);
+  const hasVerify = Boolean(task.accepted?.verify);
+  const recovered = task.attempt > 1;
+  const stoppedOrFailed = ["STOPPED", "FAILED", "REJECTED"].includes(task.status);
+
+  const steps = [
+    {
+      label: "1. Interpret",
+      sub: hasInterpret ? "Scout ✓" : task.step === "interpret" ? "Active" : "Waiting",
+      state: hasInterpret
+        ? "done"
+        : task.status === "RUNNING" && task.step === "interpret"
+          ? "active"
+          : task.status === "NEEDS_CLARIFICATION"
+            ? "warn"
+            : "idle",
+    },
+    {
+      label: "2. Schedule",
+      sub: recovered
+        ? `Retry #${task.attempt}`
+        : hasSchedule
+          ? "Proposed"
+          : task.step === "schedule"
+            ? "Active"
+            : "Waiting",
+      state: task.accepted?.schedule
+        ? "done"
+        : recovered && task.status === "RUNNING"
+          ? "warn"
+          : task.status === "RUNNING" && task.step === "schedule"
+            ? "active"
+            : hasSchedule
+              ? "done"
+              : "idle",
+    },
+    {
+      label: "3. Verify",
+      sub: hasVerify
+        ? "Auditor ✓"
+        : task.step === "verify"
+          ? "Checking"
+          : recovered
+            ? "Caught fault"
+            : "Waiting",
+      state: hasVerify
+        ? "done"
+        : task.status === "RUNNING" && task.step === "verify"
+          ? "active"
+          : recovered && !hasVerify
+            ? "warn"
+            : "idle",
+    },
+    {
+      label: "4. Approval",
+      sub:
+        task.status === "COMPLETED"
+          ? "Approved"
+          : task.status === "AWAITING_APPROVAL"
+            ? "Your turn"
+            : stoppedOrFailed
+              ? task.status.replaceAll("_", " ")
+              : "Pending",
+      state:
+        task.status === "COMPLETED"
+          ? "done"
+          : task.status === "AWAITING_APPROVAL"
+            ? "active"
+            : stoppedOrFailed
+              ? "error"
+              : "idle",
+    },
+  ];
+
+  const clsMap: Record<string, string> = {
+    done: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    active: "bg-indigo-50 border-indigo-300 text-indigo-800 ring-2 ring-indigo-500/15",
+    warn: "bg-amber-50 border-amber-300 text-amber-800",
+    error: "bg-red-50 border-red-200 text-red-800",
+    idle: "bg-[#F9FAFB] border-[#E4E7EC] text-[#667085]",
+  };
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4" aria-label="Task pipeline progress">
+      {steps.map((s) => (
+        <div
+          key={s.label}
+          className={`rounded-lg border px-2.5 py-2 transition ${clsMap[s.state]}`}
+        >
+          <div className="flex items-center gap-1.5 text-[11.5px] font-bold">
+            {s.state === "active" && (
+              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse shrink-0" />
+            )}
+            <span className="truncate">{s.label}</span>
+          </div>
+          <div className="text-[10.5px] opacity-80 truncate">{s.sub}</div>
+        </div>
+      ))}
     </div>
   );
 }

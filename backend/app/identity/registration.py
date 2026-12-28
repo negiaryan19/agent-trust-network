@@ -32,6 +32,15 @@ class Registry:
         return {"purpose": "enrol", "nonce": nonce, "profile": profile}
 
     def enrol(self, agents: dict, proof: dict, signature: str):
+        if (
+            not isinstance(proof, dict)
+            or not isinstance(proof.get("profile"), dict)
+            or not isinstance(proof.get("nonce"), str)
+            or proof.get("purpose") != "enrol"
+            or not isinstance(proof["profile"].get("id"), str)
+            or not isinstance(proof["profile"].get("public"), str)
+        ):
+            raise ValueError("Malformed enrolment proof")
         profile = proof["profile"]
         uid = profile["id"]
         if (
@@ -62,6 +71,7 @@ class Registry:
         score: int,
         handler: str,
         description: str | None = None,
+        synthetic_seed: bool = True,
     ):
         key = self.key(uid)
         profile = {
@@ -73,11 +83,15 @@ class Registry:
             "public": key.public_key().public_bytes_raw().hex(),
             "skill": skill,
             "capabilities": [skill, "review"] if skill != "review" else ["review"],
-            "permissions": [TOOLS[skill], "comment"],
+            "permissions": list(dict.fromkeys([TOOLS[skill], "comment"])),
             "scores": {skill: score},
             "description": description or DESCRIPTIONS[skill],
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "synthetic_seed": True,
+            "synthetic_seed": synthetic_seed,
+            "key_version": 1,
+            "active_key_id": uid,
+            "revoked_keys": [],
+            "probation_capabilities": [],
             "completed_tasks": 0,
             "failed_tasks": 0,
             "verification_history": [],
@@ -89,3 +103,43 @@ class Registry:
         self.enrol(agents, proof, sign(key, proof))
         # Simulated local operator approval for the owner-to-agent binding.
         agents[uid]["approved"] = True
+
+    def rotate_key(self, agents: dict, uid: str, reason: str = "Operator key rotation") -> dict:
+        """Rotate an agent's Ed25519 key version and revoke the previous credential."""
+        agent = agents.get(uid)
+        if not agent:
+            raise ValueError("Unknown agent")
+        if agent.get("external_key"):
+            raise ValueError("External HTTP agents must rotate keys inside their own process and re-enrol.")
+        old_version = int(agent.get("key_version", 1))
+        old_pub = agent["public"]
+        old_fp = agent["fingerprint"]
+        new_version = old_version + 1
+        new_key_id = f"{uid}#v{new_version}"
+        new_key = self.key(new_key_id)
+        new_pub = new_key.public_key().public_bytes_raw().hex()
+        new_fp = digest(new_pub)[:14]
+        revoked_entry = {
+            "version": old_version,
+            "public_key": old_pub,
+            "fingerprint": old_fp,
+            "revoked_at": datetime.now(UTC).isoformat(timespec="milliseconds"),
+            "reason": reason,
+        }
+        agent.setdefault("revoked_keys", []).append(revoked_entry)
+        agent["key_version"] = new_version
+        agent["active_key_id"] = new_key_id
+        agent["public"] = new_pub
+        agent["fingerprint"] = new_fp
+        # Issue a fresh verified enrolment proof for the rotated public key.
+        profile_snapshot = {
+            k: v
+            for k, v in agent.items()
+            if k not in ("approved", "quarantined", "online", "fingerprint", "enrolment")
+        }
+        proof = self.challenge(profile_snapshot)
+        sig = sign(new_key, proof)
+        if self.pending.pop(proof["nonce"], None) != digest(profile_snapshot) or not valid(new_pub, proof, sig):
+            raise ValueError("Key rotation verification failed")
+        agent["enrolment"] = {"body": deepcopy(proof), "signature": sig}
+        return revoked_entry

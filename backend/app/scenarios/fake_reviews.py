@@ -47,7 +47,7 @@ def review(state: dict, env: dict, *, record_attempt: bool = False, scenario: st
     result = reason or "Accepted"
     if result == "Accepted":
         # Store created_at outside body so the Ed25519 signature over body stays valid
-        stored = {**env, "created_at": now_iso()}
+        stored = {**env, "created_at": now_iso(), "key_version": int(a.get("key_version", 1))}
         state["reviews"].append(stored)
 
     if record_attempt:
@@ -103,7 +103,10 @@ def submit_review(
         "text": text.strip()[:240],
         "message": uid(),
     }
-    env = {"body": body, "signature": sign(registry.key(reviewer_id), body)}
+    reviewer = state["agents"][reviewer_id]
+    if reviewer.get("external_key"):
+        raise ValueError("External reviews must be signed by their owning agent; local signing is unavailable.")
+    env = {"body": body, "signature": sign(registry.key(reviewer.get("active_key_id", reviewer_id)), body)}
     verdict = review(state, env, record_attempt=True, scenario=scenario)
     if verdict != "Accepted":
         record_incident(
@@ -122,7 +125,9 @@ def submit_review(
 
 def run_review_scenario(state: dict, registry, name: str) -> dict:
     ensure_defaults(state)
-    t = next((x for x in state["tasks"] if x["status"] == "COMPLETED"), None)
+    t = next((x for x in state["tasks"] if x["status"] == "COMPLETED"
+              and {"schedule", "verify"} <= x.get("accepted", {}).keys()
+              and not state["agents"][x["accepted"]["verify"]["body"]["actor"]].get("external_key")), None)
     if not t:
         raise ValueError("Approve a normal run first to provide real task evidence.")
     artifact = t["accepted"]["schedule"]["body"]
@@ -141,7 +146,7 @@ def run_review_scenario(state: dict, registry, name: str) -> dict:
             "text": "Excellent scheduling",
             "message": uid(),
         }
-        env = {"body": body, "signature": sign(registry.key(peer), body)}
+        env = {"body": body, "signature": sign(registry.key(state["agents"][peer].get("active_key_id", peer)), body)}
         verdict = review(state, env, record_attempt=True, scenario=name)
         attempts.append({"reviewer": peer, "result": verdict, "envelope": env})
     count = sum(a["result"] == "Accepted" for a in attempts)

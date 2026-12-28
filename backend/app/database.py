@@ -340,6 +340,7 @@ class Store:
             for t in state["tasks"]:
                 if t["status"] == "RUNNING":
                     t["status"] = "STOPPED"
+                    t["assignment"] = None
                     t["stopped_at"] = now_iso()
                     t["updated_at"] = t["stopped_at"]
                     event(
@@ -376,6 +377,7 @@ class Store:
             "trust_events": [],
             "audit_events": [],
             "incidents": [],
+            "judge": {"inspected_agents": [], "evidence_exports": []},
         }
         for seed in SEEDS:
             self.registry.register(state["agents"], *seed)

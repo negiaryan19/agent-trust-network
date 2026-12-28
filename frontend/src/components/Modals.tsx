@@ -1,8 +1,10 @@
 import { X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Catalogue, RelayState, RelayTask, TaskEvent } from "../types/relay";
 import { LabMatrix } from "./LabMatrix";
 import { StatusBadge } from "./StatusBadge";
+import { useDialog } from "../hooks/useDialog";
 
 function ModalFrame({
   title,
@@ -13,11 +15,24 @@ function ModalFrame({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const dialogRef = useDialog(true, onClose);
   return (
-    <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-[#101828]/50 backdrop-blur-[1px]">
-      <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
+      onClick={onClose}
+      className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-[#101828]/50 backdrop-blur-[2px]"
+    >
+      <motion.div
         role="dialog"
         aria-modal="true"
+        aria-label={title}
+        ref={dialogRef}
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: "easeOut" }}
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[640px] max-h-[86vh] bg-white rounded-2xl border border-[#E4E7EC] shadow-2xl flex flex-col overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[#E4E7EC] flex items-center justify-between gap-3">
@@ -32,8 +47,8 @@ function ModalFrame({
           </button>
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -49,33 +64,44 @@ export function RegisterAgentModal({
     owner: string;
     capability: string;
     description: string | null;
-  }) => void;
+  }) => Promise<boolean>;
 }) {
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
   const [capability, setCapability] = useState("schedule");
   const [description, setDescription] = useState("");
+  const [pending, setPending] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   return (
     <ModalFrame title="Register a Local AI Agent" onClose={onClose}>
       <form
         className="space-y-3.5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          onSubmit({
+          if (pending) return;
+          setPending(true);
+          const saved = await onSubmit({
             name: name.trim(),
             owner: owner.trim(),
             capability,
             description: description.trim() || null,
           });
-          onClose();
+          if (!mountedRef.current) return;
+          setPending(false);
+          if (saved) onClose();
         }}
       >
         <div>
-          <label className="block text-xs font-semibold text-[#475467] mb-1">
+          <label htmlFor="register-name" className="block text-xs font-semibold text-[#475467] mb-1">
             Agent Display Name
           </label>
           <input
+            id="register-name"
             type="text"
             required
             minLength={2}
@@ -87,10 +113,11 @@ export function RegisterAgentModal({
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#475467] mb-1">
+          <label htmlFor="register-owner" className="block text-xs font-semibold text-[#475467] mb-1">
             Owner / Operator (simulated local approval)
           </label>
           <input
+            id="register-owner"
             type="text"
             required
             minLength={2}
@@ -102,10 +129,11 @@ export function RegisterAgentModal({
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#475467] mb-1">
+          <label htmlFor="register-capability" className="block text-xs font-semibold text-[#475467] mb-1">
             Capability
           </label>
           <select
+            id="register-capability"
             value={capability}
             onChange={(e) => setCapability(e.target.value)}
             className="w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-sm bg-white"
@@ -117,10 +145,11 @@ export function RegisterAgentModal({
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#475467] mb-1">
+          <label htmlFor="register-description" className="block text-xs font-semibold text-[#475467] mb-1">
             Description (optional)
           </label>
           <textarea
+            id="register-description"
             maxLength={180}
             rows={2}
             value={description}
@@ -142,9 +171,10 @@ export function RegisterAgentModal({
           </button>
           <button
             type="submit"
+            disabled={pending}
             className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
           >
-            Approve &amp; Register
+            {pending ? "Registering…" : "Approve & Register"}
           </button>
         </div>
       </form>
@@ -157,24 +187,34 @@ export function RejectModal({
   onConfirm,
 }: {
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string) => Promise<boolean>;
 }) {
   const [reason, setReason] = useState("");
+  const [pending, setPending] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   return (
     <ModalFrame title="Reject Proposal" onClose={onClose}>
       <form
         className="space-y-3"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (!reason.trim()) return;
-          onConfirm(reason.trim());
-          onClose();
+          if (!reason.trim() || pending) return;
+          setPending(true);
+          const saved = await onConfirm(reason.trim());
+          if (!mountedRef.current) return;
+          setPending(false);
+          if (saved) onClose();
         }}
       >
         <p className="text-[13px] text-[#475467]">
           Explain why this recommendation is rejected. It remains stored in audit evidence without awarding trust.
         </p>
         <textarea
+          aria-label="Reason for rejecting the proposal"
           required
           rows={3}
           maxLength={180}
@@ -193,6 +233,7 @@ export function RejectModal({
           </button>
           <button
             type="submit"
+            disabled={pending}
             className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
           >
             Confirm Rejection
@@ -208,8 +249,14 @@ export function ConfirmFreshModal({
   onConfirm,
 }: {
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<boolean>;
 }) {
+  const [pending, setPending] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   return (
     <ModalFrame title="Start a Fresh Demo Session?" onClose={onClose}>
       <p className="text-sm text-[#475467] mb-5">
@@ -225,9 +272,13 @@ export function ConfirmFreshModal({
         </button>
         <button
           type="button"
-          onClick={() => {
-            onConfirm();
-            onClose();
+          disabled={pending}
+          onClick={async () => {
+            setPending(true);
+            const saved = await onConfirm();
+            if (!mountedRef.current) return;
+            setPending(false);
+            if (saved) onClose();
           }}
           className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
         >

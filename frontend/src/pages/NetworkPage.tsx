@@ -40,12 +40,14 @@ export function NetworkPage({
   };
 
   return (
+    <div className="space-y-5">
+      <div className="page-intro"><div><p className="eyebrow">LIVE COLLABORATION</p><h2>See how the work connects.</h2><p>Explore signed handoffs, independent checks, and automatic recovery.</p></div></div>
     <div className="grid xl:grid-cols-[minmax(0,1fr)_330px] gap-5 items-start">
       <section className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-bold text-[#101828]">
-              Live Collaboration Graph (React Flow)
+              Collaboration map
             </h2>
             <p className="text-xs text-[#667085]">
               {selectedTask
@@ -106,6 +108,7 @@ export function NetworkPage({
               Required Capability
             </label>
             <select
+              aria-label="Required capability"
               value={cap}
               onChange={(e) => setCap(e.target.value)}
               className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs"
@@ -121,6 +124,7 @@ export function NetworkPage({
               Minimum Trust Score
             </label>
             <input
+              aria-label="Minimum trust score"
               type="number"
               min={0}
               max={100}
@@ -186,6 +190,7 @@ export function NetworkPage({
           </p>
         )}
       </section>
+    </div>
     </div>
   );
 }
