@@ -1,4 +1,4 @@
-"""A2A-compatible Agent Card discovery endpoint at /.well-known/agent-card.json."""
+"""Agent discovery metadata for Relay's custom HTTP protocol (not full A2A)."""
 
 from fastapi import APIRouter, Request
 
@@ -51,7 +51,9 @@ async def a2a_agent_card(request: Request):
         ),
         "url": base_url,
         "version": "2.0.0",
-        "protocolVersion": "0.3.0",
+        "protocolVersion": f"relay-http-{PROTOCOL_VERSION}",
+        "a2aCompatible": False,
+        "protocolNote": "A2A-inspired discovery only; execution uses Relay HTTP, not A2A message/send or tasks/get.",
         "provider": {
             "organization": "Relay (Local Synthetic Demo)",
             "url": base_url,

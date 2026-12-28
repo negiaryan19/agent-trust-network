@@ -62,6 +62,10 @@ export function useRelayState(enabled = true) {
         es.addEventListener("state", () => {
           if (!pendingRef.current && active) void refresh();
         });
+        es.addEventListener("session-expired", () => {
+          es?.close();
+          if (active) window.dispatchEvent(new CustomEvent("relay:unauthorized"));
+        });
         es.onerror = () => {
           if (!active) return;
           es?.close();

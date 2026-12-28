@@ -121,8 +121,8 @@ export default function App() {
   ) => {
     runAction(async () => {
       const res = await api.runScenario(name);
-      if (name === "bad-work" && res.id) {
-        setSelectedTaskId(res.id);
+      if ((name === "bad-work" && res.id) || name === "late-cheat") {
+        setSelectedTaskId(res.id || res.cheat_task_id || res.good_task_id);
         navigate("workspace");
       } else {
         navigate("attacks");
@@ -137,6 +137,7 @@ export default function App() {
     runAction(async () => {
       const res = await api.runScenario(name);
       if (name === "bad-work" && res.id) setSelectedTaskId(res.id);
+      if (name === "late-cheat") setSelectedTaskId(res.cheat_task_id || res.good_task_id);
       return res;
     });
   };

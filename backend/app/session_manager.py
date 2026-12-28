@@ -51,6 +51,7 @@ class GuestSessionManager:
             secret_env.encode("utf-8") if secret_env else secrets.token_bytes(32)
         )
         self._stores: dict[str, tuple[Store, float]] = {}
+        self.on_retire = lambda store: None
 
     def _sign(self, guest_id: str) -> str:
         return hmac.new(self._secret, guest_id.encode("ascii"), hashlib.sha256).hexdigest()
@@ -72,7 +73,8 @@ class GuestSessionManager:
         now = time.time()
         expired = [gid for gid, (_, exp) in self._stores.items() if exp <= now]
         for gid in expired:
-            self._stores.pop(gid, None)
+            store, _ = self._stores.pop(gid)
+            self.on_retire(store)
             gdir = self.base_home / gid
             if gdir.exists():
                 shutil.rmtree(gdir, ignore_errors=True)
@@ -81,10 +83,7 @@ class GuestSessionManager:
     def create(self) -> tuple[str, Store]:
         self.cleanup_expired()
         if len(self._stores) >= max_guest_sessions():
-            # Evict oldest session cleanly if capacity reached.
-            oldest = min(self._stores.items(), key=lambda item: item[1][1])[0]
-            self._stores.pop(oldest, None)
-            shutil.rmtree(self.base_home / oldest, ignore_errors=True)
+            raise ValueError("Guest demo is at capacity. Please try again after a session expires.")
         gid = secrets.token_hex(12)
         store = Store(self.base_home / gid)
         self._stores[gid] = (store, time.time() + guest_ttl_seconds())
@@ -103,15 +102,17 @@ class GuestSessionManager:
             self._stores.pop(gid, None)
             shutil.rmtree(self.base_home / gid, ignore_errors=True)
             return None
-        # Refresh sliding TTL on valid activity.
-        self._stores[gid] = (store, time.time() + guest_ttl_seconds())
+        # Fixed lifetime matches the browser cookie's Max-Age.
         return gid, store
 
     def destroy(self, raw_cookie: str | None) -> bool:
         gid = self.verify_cookie(raw_cookie)
         if not gid:
             return False
-        existed = self._stores.pop(gid, None) is not None
+        entry = self._stores.pop(gid, None)
+        existed = entry is not None
+        if entry:
+            self.on_retire(entry[0])
         gdir = self.base_home / gid
         if gdir.exists():
             shutil.rmtree(gdir, ignore_errors=True)

@@ -271,7 +271,7 @@ def verify_bundle(bundle: object, expected_fingerprint: str | None = None) -> li
         else:
             seen_reviews.add(rkey)
         reviewer = b.get("reviewer")
-        if reviewer not in agents or not verify_sig(agents[reviewer]["public"], b, rev.get("signature", "")):
+        if reviewer not in agents or not _valid_for_agent_history(agents[reviewer], b, rev.get("signature", ""), rev.get("key_version")):
             art_issues.append(f"review by {reviewer}: invalid Ed25519 signature")
 
     add(

@@ -72,6 +72,14 @@ def create_app(
         "enrol": RateLimiter(max_requests=20, window_seconds=60),
     }
     workers: set[asyncio.Task] = set()
+    worker_stores: dict[asyncio.Task, Store] = {}
+
+    def retire_guest(store: Store):
+        for task, task_store in list(worker_stores.items()):
+            if task_store is store:
+                task.cancel()
+
+    guests.on_retire = retire_guest
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -80,10 +88,12 @@ def create_app(
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
-        with db.edit() as s:
-            for task in s["tasks"]:
-                if task["status"] == "RUNNING":
-                    decide(s, task, "stop", "Server shutting down")
+        for store in [db, *(entry[0] for entry in guests._stores.values())]:
+            if store.path.exists():
+                with store.edit() as s:
+                    for task in s["tasks"]:
+                        if task["status"] == "RUNNING":
+                            decide(s, task, "stop", "Server shutting down")
 
     app = FastAPI(
         title="Relay · Social Network for AI Agents",
@@ -286,7 +296,9 @@ def create_app(
         if not req.manual:
             task = asyncio.create_task(drive(t["id"], store))
             workers.add(task)
+            worker_stores[task] = store
             task.add_done_callback(workers.discard)
+            task.add_done_callback(lambda done: worker_stores.pop(done, None))
         return t
 
     app.state.advance = advance

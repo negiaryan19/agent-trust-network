@@ -68,10 +68,10 @@ sequenceDiagram
     participant T as Trust Engine
 
     H->>O: Submit robotics workshop (30 seats, 09:00/10:00)
-    O->>S: Discover & dispatch signed assignment
+    O->>S: Discover & dispatch assignment
     S-->>O: Signed structured spec (robotics, robot_kits, next=schedule)
     O->>O: Verify Ed25519 signature, nonce, assignment, handoff schema
-    O->>P: Discover & dispatch signed assignment
+    O->>P: Discover & dispatch assignment
     P-->>O: Signed proposal (Lab B @ 09:00, next=verify)
     O->>A: Discover (excluding Planner) & dispatch independent audit
     A->>A: Re-read original request + data/*.json (own TF-IDF + enumeration)

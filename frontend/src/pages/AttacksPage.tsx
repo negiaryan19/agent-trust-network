@@ -366,11 +366,11 @@ export function AttacksPage({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={active || busy || Boolean(lastLate)}
+              disabled={active || busy || Boolean(lastLate && lastLate.stage !== "baseline")}
               onClick={() => onRunScenario("late-cheat")}
               className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
             >
-              Run Late Cheat + Key Rotation
+              {lastLate?.stage === "baseline" ? "Continue After Baseline Approval" : "Prepare Late-Cheat Baseline"}
             </button>
             {lastLate && !active && (
               <button
@@ -382,7 +382,12 @@ export function AttacksPage({
               </button>
             )}
           </div>
-          {lastLate ? (
+          {lastLate?.stage === "baseline" ? (
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs space-y-2">
+              <p>Good work is verified. Approve the baseline in Task Workspace to award trust, then continue this scenario. Recovery will also require approval.</p>
+              <button type="button" onClick={() => onOpenTask(lastLate.good_task_id)} className="font-semibold text-indigo-700">Inspect baseline and decide →</button>
+            </div>
+          ) : lastLate ? (
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
               <KV label="Schedule trust" value={`${lastLate.schedule_initial} → ${lastLate.schedule_after_good} → ${lastLate.schedule_after_cheat}`} />
               <KV label="Unrelated review trust" value={`Unchanged (${lastLate.review_after})`} />
@@ -390,6 +395,7 @@ export function AttacksPage({
               <KV label="Recovered by" value={`${lastLate.recovered_by} (Lab ${lastLate.recovered_room} @ ${lastLate.recovered_slot})`} />
               <KV label="Key rotation" value={`v${lastLate.old_key_version} (${lastLate.old_key_fingerprint.slice(0, 8)}) → v${lastLate.new_key_version} (${lastLate.new_key_fingerprint.slice(0, 8)})`} />
               <KV label="Revoked v1 attempt" value={lastLate.revoked_key_rejection} />
+              <button type="button" onClick={() => onOpenTask(lastLate.cheat_task_id)} className="font-semibold text-indigo-700">Inspect recovery and decide →</button>
             </div>
           ) : (
             <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">

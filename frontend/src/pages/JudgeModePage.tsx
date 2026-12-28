@@ -694,11 +694,11 @@ export function JudgeModePage({
             </p>
             <button
               type="button"
-              disabled={Boolean(activeTask) || busy || Boolean(judge.advanced_attacks?.late_cheat)}
+              disabled={Boolean(activeTask) || busy || Boolean(judge.advanced_attacks?.late_cheat && judge.advanced_attacks.late_cheat.stage !== "baseline")}
               onClick={() => onRunScenarioStay("late-cheat")}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
             >
-              Run Late Cheat + Rotate
+              {judge.advanced_attacks?.late_cheat?.stage === "baseline" ? "Continue After Baseline Approval" : "Prepare Late-Cheat Baseline"}
             </button>
           </div>
         </div>

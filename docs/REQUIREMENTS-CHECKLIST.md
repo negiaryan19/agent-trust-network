@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | Local operator login + protected API + logout | `backend/app/auth.py`, `backend/app/routes/auth.py`, `frontend/src/pages/LoginPage.tsx` | `test_auth.py` | Sign in -> workspace -> sidebar sign out | Done |
 | Phase 1: Guided 9-step Judge Mode + competition scorecard | `backend/app/services/judge_service.py`, `backend/app/routes/judge.py`, `frontend/src/pages/JudgeModePage.tsx` | `test_judge_mode.py`, headless Chrome CDP QA (`ok: true`) | Overview -> `Judge Mode (0/9)` | Done |
-| Phase 2: A2A Agent Card + real separate-process external HTTP agent | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py`, `examples/external_agent/agent.py` | `test_external_agent.py` (14 tests incl. live two-process run) | `/.well-known/agent-card.json` + Agent Directory -> Trust Passport | Done |
+| Phase 2: discovery metadata + real separate-process signed-response HTTP agent | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py`, `examples/external_agent/agent.py` | `test_external_agent.py` (14 tests incl. live two-process run) | `/.well-known/agent-card.json` + Agent Directory -> Trust Passport | Done (custom HTTP; not full A2A) |
 | Phase 3: Signed evidence bundle + offline `scripts/verify_evidence.py` | `backend/app/services/reporting.py`, `backend/app/identity/key_manager.py`, `scripts/verify_evidence.py` | `test_evidence_bundle.py` (incl. 1-byte tamper, replay, score, secret checks) | Judge Mode Step 9 + `python3 scripts/verify_evidence.py` | Done |
 | Phase 4: Attack 4 (Collusion) + Attack 5 (Late Cheat & Key Rotation/Revocation) | `backend/app/scenarios/{collusion,late_cheat}.py`, `backend/app/identity/registration.py`, `backend/app/core/verification.py` | `test_advanced_attacks.py` (incl. offline verifier on rotated keys) | Attack Lab & Judge Mode bonus panel | Done |
 | Phase 5: SSE live state stream + scorecard polish | `backend/app/routes/audit.py` (`/api/v1/stream`), `frontend/src/hooks/useRelayState.ts` | `test_public_demo_and_sse.py` | Sidebar `Live SSE` indicator + Overview KPI | Done |
@@ -23,6 +23,7 @@
 | 6-page React + Vite + TS + Tailwind + React Flow + Recharts + Motion UI | `frontend/src/*` | `npm run build` + headless Chrome QA (`ok: true`) | `http://127.0.0.1:8005` | Done |
 | Setup & run docs + one-page report + honest AI log | `README.md`, `docs/ONE-PAGE.md`, `docs/AI-USAGE-LOG.md`, `docs/DEMO.md`, `scripts/*` | Verified against current file tree | Repo root & `docs/` | Done |
 | Rules: test data only, no real outreach/money, no keys/passwords | `data/*.json`, `.gitignore`, secret scan | Verified clean | PR #1 & ZIP | Done |
-| Clean source ZIP (no `.venv`, `.relay`, `node_modules`, keys, DBs) | `dist/relay-reviewed-source.zip` | ZIP integrity and exclusions verified during current review | Local `dist/` | Done |
+| Release review | `tests/test_release_review.py` | 119 pytest cases pass, including full scenario/evidence run, fixed guest expiry/capacity, callback restrictions, and SSE logout | CI/local | Done |
+| Clean source ZIP (no `.venv`, `.relay`, `node_modules`, keys, DBs) | `dist/relay-reviewed-source.zip` | Regenerated from final reviewed tree | Local `dist/` | Done |
 | Optional: `docker compose up --build` | `docker-compose.yml`, `backend/Dockerfile` | Not run (Docker unverified) | — | Optional / unverified |
-| Submission: record short demo video & submit form | Human deliverable ([DEMO.md](DEMO.md)) | — | Human step | Pending human |
+| Submission: public repository, proposal, resume, video link, form | Submission package | — | Dumroo form | Video/link and final form submission pending |

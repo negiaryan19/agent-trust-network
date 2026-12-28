@@ -106,6 +106,8 @@ async def legacy_register(request: Request, w: Worker):
 
 @router.post("/api/v1/agents/challenge")
 async def v1_challenge(request: Request, inp: ChallengeInput):
+    if getattr(request.state, "guest_id", None) and inp.endpoint_url:
+        raise HTTPException(status_code=403, detail="External callbacks require an operator session. Guests can use local demo agents.")
     db = request.state.db
     s = db.read()
     if inp.id in s["agents"]:
@@ -219,6 +221,8 @@ async def v1_agent_history(request: Request, agent_id: str):
 
 @router.post("/api/v1/agents/{agent_id}/trial")
 async def v1_agent_trial(request: Request, agent_id: str):
+    if getattr(request.state, "guest_id", None):
+        raise HTTPException(status_code=403, detail="External callbacks require an operator session.")
     db = request.state.db
     snapshot = db.read()["agents"].get(agent_id)
     if not snapshot:
@@ -299,6 +303,8 @@ async def v1_agent_trial(request: Request, agent_id: str):
 
 @router.post("/api/v1/agents/{agent_id}/health")
 async def v1_agent_health(request: Request, agent_id: str):
+    if getattr(request.state, "guest_id", None):
+        raise HTTPException(status_code=403, detail="External callbacks require an operator session.")
     db = request.state.db
     snapshot = db.read()["agents"].get(agent_id)
     if not snapshot:

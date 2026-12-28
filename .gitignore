@@ -16,3 +16,6 @@ __pycache__/
 *.pyc
 *.tsbuildinfo
 .DS_Store
+/output/
+/tmp/
+/submission/

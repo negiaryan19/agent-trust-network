@@ -1,5 +1,15 @@
 # Review and validation report
 
+## Final submission review - 28 December 2026
+
+- **119 pytest cases passed** in 15.42 seconds, including four live socket/separate-process external-agent tests and nine release-review regressions.
+- The release review covers fixed guest expiry, capacity without active-session eviction, guest callback restrictions, logout/expiry SSE closure, background-task cancellation, historical accepted-review signatures after key rotation, human approval gates in the late-cheat flow, Judge Mode rejection handling, and a combined five-scenario signed-evidence run that passes 10/10 verifier checks and Judge Mode 9/9.
+- Production frontend build passed (`tsc -b && vite build`). Python dependencies passed `pip check`. `docker compose config --quiet` passed.
+- Browser checks passed login, isolated guest creation, normal three-agent execution, the human approval gate, trust awards after approval, advanced scenario controls, and 390 px workspace width without horizontal overflow. No console errors were observed in the inspected pages.
+- Docker image execution was unavailable because the local Docker daemon was stopped. Hosted LLM providers and a public deployment were not exercised. One upstream Starlette TestClient deprecation warning remains.
+
+Older phase reports below are historical checkpoints; their `not yet implemented` lines describe the state at that checkpoint and are superseded by this final review.
+
 ## Phases 4, 5 & 6 — Advanced Attacks, Live SSE & Public Demo Readiness
 
 - **110 pytest cases passed** (`103` prior + `7` new tests across `tests/test_advanced_attacks.py` and `tests/test_public_demo_and_sse.py`):

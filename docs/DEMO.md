@@ -15,6 +15,8 @@ Open `http://127.0.0.1:8000` at a `1536px` or wider browser window and sign in w
 | **2:30–2:50** | **Task Workspace** | Check **Step mode**, load **R4 (`biology slides`, 36 seats)**, click **Start run**. Click **Next Step** once (Scout completes). Click **Stop Task**, then **refresh the browser**. Show status remains `STOPPED` and Planner never ran. |
 | **2:50–3:00** | **Audit & Trust** | Conclude: *"Relay allows agents to earn trust through verified work, recover from unreliable collaborators, and remain accountable to humans."* |
 
+For a longer bonus recording, reset to a fresh session after the core three attacks. In Attack Lab, click **Prepare Late-Cheat Baseline**, open the verified task, and approve it. Return to Attack Lab and click **Continue After Baseline Approval**. Show the capability-only penalty, key rotation, revoked-key rejection, and recovered task awaiting a second human decision; then approve the recovered recommendation. Describe this as a controlled replay.
+
 ---
 
 ## Live Change Rehearsal (Final-Round Interview)

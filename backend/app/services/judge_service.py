@@ -307,7 +307,7 @@ def build_judge_status(state: dict, *, network_identity: dict | None = None) -> 
                 f"Replacement Lab {rec_out.get('room')} @ {rec_out.get('slot')} verified — "
                 "awaiting explicit human approval to complete recovery."
             )
-        else:
+        elif bad_task["status"] == "COMPLETED":
             step8_status = "completed"
             approval_note = (
                 "approved and completed"
@@ -318,6 +318,12 @@ def build_judge_status(state: dict, *, network_identity: dict | None = None) -> 
             step8_actual = (
                 f"{conflict_detail}. Replacement Lab {rec_out.get('room')} "
                 f"@ {rec_out.get('slot')} {approval_note}."
+            )
+        else:
+            step8_status = "attention"
+            step8_actual = (
+                f"Replacement was verified but the operator {bad_task['status'].lower()} "
+                "the task. Recovery has not been approved."
             )
         step8_proof = (
             f"Task {bad_task['id'][:8]} · Attempt {bad_task['attempt']} · "

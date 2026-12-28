@@ -14,12 +14,16 @@ Relay is prepared for safe multi-visitor deployment via **Docker**, **isolated s
 | `RELAY_ALLOWED_ORIGINS` | `https://relay.yourdomain.com` | Allowed browser `Origin` values for state-changing requests |
 | `RELAY_TRUST_PROXY_HEADERS` | `true` | Trusts `X-Forwarded-Proto` from reverse proxy/TLS terminator |
 | `RELAY_COOKIE_SECURE` | `true` | Marks auth & guest cookies `Secure` under HTTPS |
-| `RELAY_GUEST_TTL_SECONDS` | `3600` | Sliding guest session expiry and automatic directory cleanup |
+| `RELAY_GUEST_TTL_SECONDS` | `3600` | Fixed guest session lifetime and automatic directory cleanup |
 | `RELAY_MAX_GUEST_SESSIONS` | `50` | Bounds concurrent guest sandboxes on disk |
 | `RELAY_LLM_PROVIDER` | `offline` | Keeps deterministic offline mode default (zero external API keys) |
 | `RELAY_EXTERNAL_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Restricts outbound HTTP agent callbacks to explicit allowlisted hosts |
 
 Never commit `.env`, `.relay/`, or any private keys to Git.
+
+Guest capacity is fail-closed: when `RELAY_MAX_GUEST_SESSIONS` is reached, a new guest receives HTTP `503` with `Retry-After` rather than evicting an active visitor. Public guests cannot configure or trigger external HTTP callbacks. Guest logout, expiry, and server shutdown cancel that guest's background tasks; the SSE stream also closes when its session expires.
+
+The in-memory guest index makes this a single-worker deployment. Keep one application worker unless guest sessions and task ownership are moved to shared storage. A stable session secret preserves cookie signature validity across restarts, but the process-local session index is intentionally rebuilt.
 
 ## Health Check
 

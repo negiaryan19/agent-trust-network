@@ -40,6 +40,9 @@ def _ensure_colluders(state: dict, registry) -> tuple[dict, dict]:
 def run_collusion(state: dict, registry) -> dict:
     """Test coordinated praise (+0 direct gain) and collusive rubber-stamp of bad work."""
     ensure_defaults(state)
+    from ..core.state_machine import has_active_task
+    if has_active_task(state):
+        raise ValueError("Finish or stop the active task before running the collusion check.")
     a, b = _ensure_colluders(state, registry)
     a_before = a["scores"]["schedule"]
     b_before = b["scores"]["verify"]

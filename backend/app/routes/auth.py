@@ -101,7 +101,10 @@ async def start_guest_demo(request: Request, response: Response):
             status_code=403,
             detail="Isolated guest demo mode is disabled (set RELAY_PUBLIC_DEMO_MODE=true).",
         )
-    guest_id, store = request.app.state.guests.create()
+    try:
+        guest_id, store = request.app.state.guests.create()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc), headers={"Retry-After": "60"}) from exc
     cookie_val = request.app.state.guests.make_cookie(guest_id)
     response.delete_cookie(SESSION_COOKIE, path="/", samesite="strict")
     response.set_cookie(

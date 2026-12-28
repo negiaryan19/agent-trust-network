@@ -60,7 +60,8 @@ def test_a2a_agent_card_public_and_sanitized(tmp_path):
         assert resp.status_code == 200
         card = resp.json()
         assert card["name"] == "Relay Agent Trust Network"
-        assert card["protocolVersion"] == "0.3.0"
+        assert card["protocolVersion"] == "relay-http-1.0"
+        assert card["a2aCompatible"] is False
         assert "ed25519-challenge-response" in card["authentication"]["schemes"]
         skill_ids = {s["id"] for s in card["skills"]}
         assert {"interpret", "schedule", "verify", "review"}.issubset(skill_ids)

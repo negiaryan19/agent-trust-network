@@ -190,7 +190,7 @@ export function WorkspacePage({
           <span>
             Relay discovers agents automatically via Ed25519 identity, capability, permission, and trust ≥ {minScore}.
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={onOpenSamples}
@@ -203,7 +203,7 @@ export function WorkspacePage({
                 value={t?.id || ""}
                 onChange={(e) => onSelectTask(e.target.value)}
                 aria-label="Select task run"
-                className="rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11.5px]"
+                className="w-full min-w-0 max-w-full rounded-md border border-[#D0D5DD] bg-white px-2 py-1 text-[11.5px] sm:w-auto sm:max-w-[340px]"
               >
                 {state.tasks.map((tk) => (
                   <option key={tk.id} value={tk.id}>

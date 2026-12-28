@@ -7,10 +7,11 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..ai.provider import get_ai_status
+from ..auth import SESSION_COOKIE
 from ..identity.signatures import digest
 from ..services.evidence_store import build_dashboard, enrich_state
 from ..services.reporting import build_export_payload
-from ..session_manager import public_demo_enabled
+from ..session_manager import GUEST_COOKIE, public_demo_enabled
 
 router = APIRouter(tags=["audit & system"])
 
@@ -35,6 +36,13 @@ async def v1_stream(request: Request):
         last_sig = ""
         ticks = 0
         while not await request.is_disconnected():
+            if getattr(request.state, "guest_id", None):
+                authorized = request.app.state.guests.get(request.cookies.get(GUEST_COOKIE)) is not None
+            else:
+                authorized = request.app.state.auth.is_authenticated(request.cookies.get(SESSION_COOKIE))
+            if not authorized:
+                yield 'event: session-expired\ndata: {}\n\n'
+                return
             state = db.read()
             cur_sig = digest(
                 {

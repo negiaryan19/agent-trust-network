@@ -28,7 +28,7 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 | Key Versioning, Rotation & Probation | `backend/app/identity/registration.py`, `core/verification.py`, `core/discovery.py` | Compromised old keys (`Revoked credential`), cross-capability contamination during probation |
 | Guest Isolation & Rate Limiting | `backend/app/session_manager.py`, `backend/app/rate_limit.py`, `backend/app/main.py` | Cross-visitor state leaks, tampered cookies, login/reset/scenario/enrolment abuse |
 | Strict Request Validation | `backend/app/schemas/*.py` (Pydantic `extra="forbid"`) + non-Monday / evening-PM guards | Mass-assignment of scores, invalid days or AM/PM mismatches |
-| A2A discovery & external HTTP protocol | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py` | SSRF, redirects, oversized responses, forbidden command/tool keys, expired timestamps, untried/unhealthy remote agents, timeout/disconnect recovery |
+| Discovery metadata & external HTTP protocol | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py` | SSRF, redirects, oversized responses, forbidden command/tool keys, expired timestamps, untried/unhealthy remote agents, timeout/disconnect recovery |
 
 ## 3. Mandatory Attack Outcomes
 
@@ -42,3 +42,5 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 - Collusion among legitimate participants inside the trust boundary is not fully prevented (though reviews grant `0` direct points).
 - Local seeded handlers share one Python process; external HTTP agents run in separate OS processes.
 - No external KMS/HSM or CA; optional hosted AI mode contacts only the configured provider endpoint.
+- The discovery document is A2A-inspired metadata. Relay does not implement the complete A2A task/message protocol, and outbound assignment requests are not signed; returned work is signed and verified.
+- Collusion and late-cheat endpoints are controlled, repeatable security demonstrations. They do not prove general collusion prevention for arbitrary agents or subjective tasks.

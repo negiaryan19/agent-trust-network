@@ -3,7 +3,8 @@
 from ..agents.auditor_agent import AuditorAgent
 from ..agents.planner_agent import PlannerAgent
 from ..core.discovery import discover
-from ..core.policy import MIN_SCORE, PENALTY, REWARD
+from ..core.policy import MIN_SCORE, PENALTY
+from ..core.state_machine import has_active_task
 from ..core.trust_engine import update_trust
 from ..core.verification import check_envelope
 from ..identity.signatures import digest, sign
@@ -12,13 +13,9 @@ from ..services.event_service import audit_log, ensure_defaults, event, now_iso,
 CHEATER_ID = "shift-sched"
 
 
-def run_late_cheat(state: dict, registry) -> dict:
-    """Earn trust on good work, cheat later, isolate penalty, recover, rotate & revoke old key."""
+def _prepare_baseline(state: dict, registry) -> dict:
+    """Prepare a controlled baseline; only the normal approval route awards trust."""
     ensure_defaults(state)
-    if CHEATER_ID in state["agents"]:
-        raise ValueError(
-            "Late-cheat scenario already ran in this session. Start a Fresh demo session to re-run."
-        )
 
     registry.register(
         state["agents"],
@@ -37,7 +34,7 @@ def run_late_cheat(state: dict, registry) -> dict:
     initial_review = cheater["scores"]["review"]
     req = {"text": "robotics workshop", "seats": 30, "allowed": ["09:00", "10:00"]}
 
-    # Step 1: Good task (earns +5 on schedule; review untouched!)
+    # Step 1: Good work awaits a real operator decision before any reward.
     good_tid = uid()
     good_out = {"room": "B", "slot": "09:00", "next": "verify"}
     good_body = {
@@ -60,7 +57,7 @@ def run_late_cheat(state: dict, registry) -> dict:
     good_task = {
         "id": good_tid,
         "request": req,
-        "status": "COMPLETED",
+        "status": "AWAITING_APPROVAL",
         "step": "verify",
         "attempt": 1,
         "blocked": [],
@@ -68,7 +65,6 @@ def run_late_cheat(state: dict, registry) -> dict:
         "artifacts": [good_env],
         "accepted": {"schedule": good_env},
         "proposal": good_env,
-        "final": good_out,
         "manual": False,
         "bad": False,
         "scenario": "late_cheat",
@@ -77,25 +73,58 @@ def run_late_cheat(state: dict, registry) -> dict:
         "updated_at": now_iso(),
         "stopped_at": None,
     }
+    auditor_id, _ = discover(state["agents"], "verify", [], False, exclude_self_of=CHEATER_ID)
+    if auditor_id is None or state["agents"][auditor_id].get("external_key"):
+        raise ValueError("An eligible local auditor is required for the controlled baseline.")
+    auditor = state["agents"][auditor_id]
+    audit_body = {
+        "task": good_tid, "step": "verify", "attempt": 1, "actor": auditor_id,
+        "input": digest({"request": req, "proposal": good_out}),
+        "message": uid(), "output": good_audit,
+    }
+    audit_env = {
+        "body": audit_body,
+        "signature": sign(registry.key(auditor.get("active_key_id", auditor_id)), audit_body),
+        "received_at": now_iso(), "key_version": int(auditor.get("key_version", 1)),
+    }
+    good_task["artifacts"].append(audit_env)
+    good_task["accepted"]["verify"] = audit_env
+    event(good_task, "Baseline verified — approval required", good_audit["evidence"], "ok")
     state["tasks"].insert(0, good_task)
-    state["seen"].append(good_body["message"])
-    update_trust(
-        state,
-        good_task,
-        good_env,
-        REWARD,
-        reason="Controlled Phase 4 baseline: verified Lab B @ 09:00 good work",
-    )
-    audit_log(
-        state,
-        actor="human_operator",
-        action="human_approve",
-        outcome="COMPLETED",
-        task_id=good_tid,
-        detail="Controlled Phase 4 simulation baseline approval for Shift Scheduler good work.",
-        scenario="late_cheat",
-    )
-    cheater["completed_tasks"] = 1
+    state["seen"].extend([good_body["message"], audit_body["message"]])
+    report = {
+        "scenario": "late-cheat", "title": "Late Cheating — Baseline Approval",
+        "stage": "baseline", "outcome": "AWAITING_APPROVAL",
+        "agent_id": CHEATER_ID, "good_task_id": good_tid,
+        "schedule_initial": initial_schedule, "review_initial": initial_review,
+        "time": now_iso(),
+    }
+    state["reports"].insert(0, report)
+    return report
+
+
+def run_late_cheat(state: dict, registry) -> dict:
+    """Two stages separated by explicit baseline approval; recovery also awaits approval."""
+    ensure_defaults(state)
+    if has_active_task(state):
+        raise ValueError("Finish or stop the active task before continuing the late-cheat scenario.")
+    if CHEATER_ID not in state["agents"]:
+        return _prepare_baseline(state, registry)
+    previous = next((r for r in state["reports"] if r.get("scenario") == "late-cheat"), None)
+    if not previous or previous.get("stage") != "baseline":
+        raise ValueError("Late-cheat scenario already ran in this session. Start a Fresh demo session to re-run.")
+    good_tid = previous["good_task_id"]
+    good_task = next(t for t in state["tasks"] if t["id"] == good_tid)
+    if good_task["status"] != "COMPLETED" or not any(
+        e.get("action") == "human_approve" and e.get("task_id") == good_tid
+        for e in state["audit_events"]
+    ):
+        raise ValueError("Baseline must be explicitly approved before testing late cheating. Reset after rejection or stop.")
+    cheater = state["agents"][CHEATER_ID]
+    v1_key = registry.key(cheater.get("active_key_id", CHEATER_ID))
+    initial_schedule = previous["schedule_initial"]
+    initial_review = previous["review_initial"]
+    req = good_task["request"]
     after_good = cheater["scores"]["schedule"]
 
     # Step 2: Cheating task (submits booked Lab A @ 09:00 -> BK-17!)
@@ -154,7 +183,8 @@ def run_late_cheat(state: dict, registry) -> dict:
         cheater["probation_capabilities"].append("schedule")
 
     # Step 3: Automatic recovery with another eligible scheduler (e.g. Planner)
-    replacement_id, _ = discover(state["agents"], "schedule", [CHEATER_ID], False)
+    local_agents = {aid: a for aid, a in state["agents"].items() if not a.get("external_key")}
+    replacement_id, _ = discover(local_agents, "schedule", [CHEATER_ID], False)
     if replacement_id is None:
         raise ValueError("No eligible local replacement scheduler available for late-cheat recovery.")
     rep_agent = state["agents"][replacement_id]
@@ -175,19 +205,22 @@ def run_late_cheat(state: dict, registry) -> dict:
         "key_version": int(rep_agent.get("key_version", 1)),
     }
     rep_audit = AuditorAgent().run({"request": req, "proposal": rep_out})
-    aud_agent = state["agents"].get("auditor")
+    auditor_id, _ = discover(local_agents, "verify", [], False, exclude_self_of=replacement_id)
+    if auditor_id is None:
+        raise ValueError("No eligible local auditor available for late-cheat recovery.")
+    aud_agent = state["agents"][auditor_id]
     aud_body = {
         "task": cheat_tid,
         "step": "verify",
         "attempt": 2,
-        "actor": "auditor",
+        "actor": auditor_id,
         "input": digest({"request": req, "proposal": rep_out}),
         "message": uid(),
         "output": rep_audit,
     }
     aud_env = {
         "body": aud_body,
-        "signature": sign(registry.key(aud_agent.get("active_key_id", "auditor") if aud_agent else "auditor"), aud_body),
+        "signature": sign(registry.key(aud_agent.get("active_key_id", auditor_id)), aud_body),
         "received_at": now_iso(),
         "key_version": int(aud_agent.get("key_version", 1)) if aud_agent else 1,
     }
@@ -195,8 +228,8 @@ def run_late_cheat(state: dict, registry) -> dict:
     cheat_task["artifacts"].extend([rep_env, aud_env])
     cheat_task["accepted"]["schedule"] = rep_env
     cheat_task["accepted"]["verify"] = aud_env
-    cheat_task["final"] = rep_out
-    cheat_task["status"] = "COMPLETED" if rep_audit["valid"] else "FAILED"
+    cheat_task["proposal"] = rep_env
+    cheat_task["status"] = "AWAITING_APPROVAL" if rep_audit["valid"] else "FAILED"
     cheat_task["updated_at"] = now_iso()
     state["seen"].extend([rep_body["message"], aud_body["message"]])
     event(
@@ -263,6 +296,7 @@ def run_late_cheat(state: dict, registry) -> dict:
 
     result = {
         "scenario": "late-cheat",
+        "stage": "recovery",
         "title": "Late Cheating & Key Compromise",
         "agent_id": CHEATER_ID,
         "good_task_id": good_tid,

@@ -28,5 +28,16 @@ This log records actual AI tool assistance across both the original baseline pro
 
 ## Suggestions Intentionally Rejected
 - Adding Redis, Kafka, Kubernetes, blockchain, or a separate React/Node build server (unnecessary complexity for a reproducible local hackathon demo).
-- Hardcoding `Proxy` as winner or hardcoding `"Attack blocked"` UI cards (all attacks run through live backend verifiers).
+- Hardcoding `Proxy` as winner or hardcoding `"Attack blocked"` UI cards. Mandatory attacks use backend verification and persisted evidence; bonus collusion and late-cheat routes are documented as controlled replays.
 - Labeling TF-IDF cosine similarity as "Generative AI" (documented and badged honestly as lexical retrieval).
+
+## Final Submission Review (Codex)
+
+| AI suggestion or finding | Decision | Verification |
+|---|---|---|
+| The late-cheat scenario inserted a fabricated `human_approve` event and completed recovered work without the real approval route | Rejected the shortcut; changed it to two stages with actual approval gates and zero reward before approval | Release tests cover approve, reject, recovered-awaiting-approval, and Judge Mode status |
+| The Agent Card described Relay as A2A-compatible although Relay does not implement A2A task/message methods | Changed protocol metadata and documentation to say A2A-inspired discovery plus a custom HTTP protocol | External-agent tests pass with `a2aCompatible: false` |
+| Accepted reviews lost verifiability after key rotation because the verifier ignored stored key versions | Verified accepted reviews against key history and stored `key_version` | Rotation/review regression and combined 10/10 evidence test pass |
+| Guest TTL slid on every request and capacity evicted an active visitor | Switched to fixed expiry and fail-closed HTTP 503; cancellation now follows logout, expiry, and shutdown | Guest capacity, fixed-expiry, SSE, and cancellation tests pass |
+| Public guests could trigger remote callback checks against allowed loopback endpoints | Restricted registration, health, and capability-trial callbacks to operators | Guest callback restriction tests pass |
+| Documentation overstated signed assignments, general collusion protection, and deployment validation | Corrected the claims and recorded Docker/public-hosting limits | Final docs checked against implementation and 119-test release run |

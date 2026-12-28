@@ -39,6 +39,15 @@ def test_attack_4_collusion_blocked_and_zero_fake_gain(tmp_path):
 def test_attack_5_late_cheat_probation_isolation_recovery_and_key_revocation(tmp_path):
     app = create_app(tmp_path, 0, auth_required=False)
     with TestClient(app) as client:
+        baseline = client.post("/api/v1/scenarios/late-cheat")
+        assert baseline.status_code == 200
+        good_tid = baseline.json()["good_task_id"]
+        assert baseline.json()["stage"] == "baseline"
+        assert client.get(f"/api/v1/tasks/{good_tid}").json()["status"] == "AWAITING_APPROVAL"
+        assert client.get("/api/v1/trust-events").json()["count"] == 0
+        assert client.get("/api/v1/judge").json()["scorecard"]["human_decisions"] == 0
+        assert client.post("/api/v1/scenarios/late-cheat").status_code == 409
+        client.post(f"/api/v1/tasks/{good_tid}/approve", json={"reason": "Inspected baseline"}).raise_for_status()
         res = client.post("/api/v1/scenarios/late-cheat")
         assert res.status_code == 200
         rep = res.json()
@@ -57,6 +66,10 @@ def test_attack_5_late_cheat_probation_isolation_recovery_and_key_revocation(tmp
         assert rep["old_key_version"] == 1
         assert rep["new_key_version"] == 2
         assert "Revoked credential" in rep["revoked_key_rejection"]
+        recovery = client.get(f"/api/v1/tasks/{rep['cheat_task_id']}").json()
+        assert recovery["status"] == "AWAITING_APPROVAL"
+        assert "final" not in recovery
+        client.post(f"/api/v1/tasks/{rep['cheat_task_id']}/approve", json={"reason": "Inspected recovery"}).raise_for_status()
 
         # Cannot re-run without fresh session
         assert client.post("/api/v1/scenarios/late-cheat").status_code == 409
