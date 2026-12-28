@@ -12,6 +12,8 @@ export interface AuthStatus {
   authenticated: boolean;
   username: string | null;
   demo_mode: boolean;
+  public_demo_mode?: boolean;
+  guest_session?: boolean;
   session_hours: number;
 }
 
@@ -50,6 +52,7 @@ export const api = {
   authStatus: () => request<AuthStatus>("/api/v1/auth/status"),
   login: (username: string, password: string) =>
     post<AuthStatus>("/api/v1/auth/login", { username, password }),
+  startGuestDemo: () => post<AuthStatus>("/api/v1/demo/start"),
   logout: () => post<AuthStatus>("/api/v1/auth/logout"),
   getState: () => request<RelayState>("/api/state"),
   getPassport: (agentId: string) =>
@@ -64,6 +67,18 @@ export const api = {
     post<AgentPassport>(`/api/v1/agents/${encodeURIComponent(agentId)}/quarantine`, {
       blocked,
     }),
+  runExternalTrial: (agentId: string) =>
+    post<{ agent: AgentPassport; trial: Record<string, any> }>(
+      `/api/v1/agents/${encodeURIComponent(agentId)}/trial`
+    ),
+  checkExternalHealth: (agentId: string) =>
+    post<{ agent: AgentPassport; health: Record<string, any> }>(
+      `/api/v1/agents/${encodeURIComponent(agentId)}/health`
+    ),
+  rotateAgentKey: (agentId: string) =>
+    post<{ agent: AgentPassport; revoked: Record<string, any> }>(
+      `/api/v1/agents/${encodeURIComponent(agentId)}/rotate-key`
+    ),
   createTask: (body: {
     text: string;
     seats: number;
@@ -92,8 +107,9 @@ export const api = {
     post<RelayTask>(`/api/v1/tasks/${taskId}/reject`, { reason }),
   stopTask: (taskId: string, reason = "Stopped by operator") =>
     post<RelayTask>(`/api/v1/tasks/${taskId}/stop`, { reason }),
-  runScenario: (name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work") =>
-    post<Record<string, any>>(`/api/v1/scenarios/${name}`),
+  runScenario: (
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
+  ) => post<Record<string, any>>(`/api/v1/scenarios/${name}`),
   submitReview: (body: {
     task_id: string;
     reviewer_id: string;

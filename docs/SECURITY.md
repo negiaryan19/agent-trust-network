@@ -8,7 +8,7 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 - Private keys are never returned by API endpoints (`/api/v1/export`, `/api/v1/agents/{id}`, `/api/state`).
 - Local operator approval simulates owner-to-agent binding; it does not establish external legal identity.
 - Workspace APIs require a local operator session. Sessions are stored in process memory, expire after eight hours, and use HTTP-only, SameSite cookies.
-- Externally enrolled agents (`/api/v1/agents/challenge` + `/enrol`) are marked `external_key: true` and excluded from automatic local dispatch (`"external signing endpoint not connected"`) so Relay never forges a local key for them.
+- Externally enrolled agents (`/api/v1/agents/challenge` + `/enrol`) without an HTTP `endpoint_url` are marked `external_key: true` and excluded from automatic dispatch (`"external signing endpoint not connected"`). When `endpoint_url` is supplied, Relay enforces an explicit host allowlist (`RELAY_EXTERNAL_ALLOWED_HOSTS`, default `127.0.0.1,localhost`), SSRF/redirect/scheme/path checks, bounded response size, `±300s` timestamp windows, forbidden command/tool-key rejection, health checks, and a deterministic capability trial before discovery can select the separate-process agent (`backend/app/identity/external_client.py`).
 
 ## 2. Core Controls
 
@@ -24,7 +24,11 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 | Idempotent Trust Engine | `backend/app/core/trust_engine.py`, `database.py` (`UNIQUE event_key`) | Double rewards on repeated approvals or retries |
 | Loopback & Browser Hardening | `backend/app/main.py` (`TrustedHostMiddleware`, Origin check, CSP, `nosniff`, `no-store`) + React escaping | CSRF, host header attacks, XSS |
 | Operator Authentication | `backend/app/auth.py`, `backend/app/routes/auth.py` | Unauthenticated access to workspace state and control endpoints |
+| Signed Evidence Bundle & Offline Verifier | `backend/app/services/reporting.py`, `backend/app/identity/key_manager.py`, `scripts/verify_evidence.py` | Tampered payload (1-byte), forged manifest/artifact/enrolment signatures, replayed message IDs, altered trust scores, secret leaks, broken recovery chains |
+| Key Versioning, Rotation & Probation | `backend/app/identity/registration.py`, `core/verification.py`, `core/discovery.py` | Compromised old keys (`Revoked credential`), cross-capability contamination during probation |
+| Guest Isolation & Rate Limiting | `backend/app/session_manager.py`, `backend/app/rate_limit.py`, `backend/app/main.py` | Cross-visitor state leaks, tampered cookies, login/reset/scenario/enrolment abuse |
 | Strict Request Validation | `backend/app/schemas/*.py` (Pydantic `extra="forbid"`) + non-Monday / evening-PM guards | Mass-assignment of scores, invalid days or AM/PM mismatches |
+| A2A discovery & external HTTP protocol | `backend/app/routes/a2a.py`, `backend/app/identity/external_client.py` | SSRF, redirects, oversized responses, forbidden command/tool keys, expired timestamps, untried/unhealthy remote agents, timeout/disconnect recovery |
 
 ## 3. Mandatory Attack Outcomes
 
@@ -36,5 +40,5 @@ Relay is a **single-operator, single-process local simulation** designed for rep
 - The built-in `operator` / `relay-demo` account exists for the local hackathon demonstration. Set `RELAY_OPERATOR_USERNAME` and `RELAY_OPERATOR_PASSWORD` before any non-demo deployment.
 - Sessions are intentionally process-local and end when the server restarts; there is no password reset or multi-user account administration.
 - Collusion among legitimate participants inside the trust boundary is not fully prevented (though reviews grant `0` direct points).
-- No process/container isolation across handlers in local Python execution.
+- Local seeded handlers share one Python process; external HTTP agents run in separate OS processes.
 - No external KMS/HSM or CA; optional hosted AI mode contacts only the configured provider endpoint.

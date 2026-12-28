@@ -30,9 +30,9 @@ Relay/
 │   │   ├── agents/              # base, scout, planner, reserve, auditor, factory
 │   │   ├── ai/                  # schemas, offline_engine, provider, intent_extractor
 │   │   ├── core/                # policy, registry, discovery, orchestrator, state_machine, trust_engine, verification, recovery
-│   │   ├── identity/            # key_manager, signatures, authorization, registration
+│   │   ├── identity/            # key_manager, signatures, authorization, registration, external_client
 │   │   ├── schemas/             # agents, tasks, evidence
-│   │   ├── routes/              # agents, approvals, audit, auth, discovery, judge, reference, scenarios, tasks
+│   │   ├── routes/              # a2a, agents, approvals, audit, auth, discovery, judge, reference, scenarios, tasks
 │   │   ├── scenarios/           # impersonation, fake_reviews, bad_work, test_agents
 │   │   └── services/            # scheduling, evidence_store, event_service, judge_service, reporting
 │   ├── Dockerfile
@@ -171,6 +171,36 @@ bash run.sh
 
 ---
 
+## Connecting a Real External Agent (Separate OS Process)
+
+Relay publishes an A2A-compatible Agent Card at `http://127.0.0.1:8000/.well-known/agent-card.json`. Start the standalone starter agent in a second terminal with one command:
+
+```bash
+.venv/bin/python examples/external_agent/agent.py
+```
+
+See [examples/external_agent/README.md](examples/external_agent/README.md) for protocol details, `curl` examples, and the two-process teamwork + timeout recovery walkthrough.
+
+---
+
+## Verifying a Signed Evidence Bundle Offline
+
+Every export from **Judge Mode Step 9** or `GET /api/v1/export` is a canonical JSON bundle signed with Relay's local network Ed25519 key (zero private keys exported). Verify it offline with one command:
+
+```bash
+python3 scripts/verify_evidence.py relay-evidence-<session>.json --expected-fingerprint <fingerprint>
+```
+
+The verifier runs 10 checks (`bundle_structure`, `no_private_material`, `network_fingerprint`, `manifest_signature`, `payload_digest_and_counts`, `agent_enrolments`, `task_artifacts`, `message_uniqueness`, `trust_event_consistency`, and `recovery_chain`) and exits non-zero on any tamper.
+
+---
+
+- **Attack 4 — Collusion & Rubber-Stamp** (`POST /api/v1/scenarios/collusion`): Two legitimate approved agents sharing an owner (`Guild Alpha`) mutually praise (`+0` pts) and rubber-stamp `Lab A @ 09:00`; Relay's independent deterministic audit catches `BK-17`, flags `HIGH` collusion risk (owner diversity `0.5`), and discloses the residual subjective-task limit.
+- **Attack 5 — Late Cheating & Key Rotation** (`POST /api/v1/scenarios/late-cheat`): `Shift Scheduler` earns `+5` (`80 -> 85`), cheats (`85 -> 55` on `schedule` only, `review` unchanged at `60`), enters capability probation, recovers via `Planner`, rotates Ed25519 keys (`v1 -> v2`), and rejects messages signed with revoked `v1`.
+- **Public Demo Isolation** (`RELAY_PUBLIC_DEMO_MODE=true`): Enables signed per-visitor guest SQLite sandboxes, TTL cleanup, rate limits, and reverse-proxy HTTPS configuration (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
+---
+
 ## Reusing Relay Beyond Schools
 
 The core agent network (`identity/`, `core/discovery.py`, `core/trust_engine.py`, `core/orchestrator.py`, `scenarios/`) has zero school-specific logic. To adapt Relay to another domain (e.g., **IT Helpdesk Triage** or **Clinic Room Booking**):
@@ -183,7 +213,7 @@ The core agent network (`identity/`, `core/discovery.py`, `core/trust_engine.py`
 
 ## Key Limitations
 
-- Single-operator, single-process local simulation: agent private keys live in `.relay/` (`0600` permissions, excluded from Git and archives).
+- Local seeded agents run in a single process (private keys live in `.relay/`, `0600` permissions, excluded from Git and archives); external HTTP agents run in separate OS processes and keep their own keys outside Relay.
 - Local operator approval simulates ownership verification rather than legal identity.
 - Offline Mode uses TF-IDF lexical retrieval (not generative AI).
 - No real students, schools, bookings, or payments are touched. In default Offline Mode, zero external network calls occur; optional hosted AI-Enhanced mode contacts only the configured `RELAY_LLM_BASE_URL` / Ollama endpoint.

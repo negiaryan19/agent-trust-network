@@ -2,7 +2,7 @@
 
 Open `http://127.0.0.1:8000` at a `1536px` or wider browser window and sign in with `operator` / `relay-demo`. Prepare a fresh session (`Fresh demo session` in sidebar). Rehearse once before recording. The walkthrough below follows the repository's Dumroo Problem 2 checklist; it does not replace the organizer's current submission instructions.
 
-> **Fastest guided path:** Click **Judge Mode (0/9)** on the Overview page (or in the sidebar) to walk through all 9 persisted steps — Trust Passport inspection, normal task, autonomous discovery, signed handoffs, mandatory human approval, impersonation, fake reviews, bad-work recovery (including inline approval of the recovered proposal), and sanitized JSON download — alongside the live competition scorecard. Note that cryptographic manifest signing and `scripts/verify_evidence.py` are scheduled for Phase 3.
+> **Fastest guided path:** Click **Judge Mode (0/9)** on the Overview page (or in the sidebar) to walk through all 9 persisted steps — Trust Passport inspection, normal task, autonomous discovery, signed handoffs, mandatory human approval, impersonation, fake reviews, bad-work recovery (including inline approval of the recovered proposal), and the Ed25519-signed evidence bundle (with the copyable `scripts/verify_evidence.py` offline verification command) — alongside the live competition scorecard.
 
 | Time | Page | Action & Narration |
 |---|---|---|

@@ -14,6 +14,21 @@ services:
       RELAY_LLM_API_KEY: ${RELAY_LLM_API_KEY:-}
       RELAY_OPERATOR_USERNAME: ${RELAY_OPERATOR_USERNAME:-operator}
       RELAY_OPERATOR_PASSWORD: ${RELAY_OPERATOR_PASSWORD:-relay-demo}
+      RELAY_PUBLIC_DEMO_MODE: ${RELAY_PUBLIC_DEMO_MODE:-false}
+      RELAY_SESSION_SECRET: ${RELAY_SESSION_SECRET:-}
+      RELAY_GUEST_TTL_SECONDS: ${RELAY_GUEST_TTL_SECONDS:-3600}
+      RELAY_MAX_GUEST_SESSIONS: ${RELAY_MAX_GUEST_SESSIONS:-50}
+      RELAY_ALLOWED_HOSTS: ${RELAY_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      RELAY_ALLOWED_ORIGINS: ${RELAY_ALLOWED_ORIGINS:-}
+      RELAY_TRUST_PROXY_HEADERS: ${RELAY_TRUST_PROXY_HEADERS:-false}
+      RELAY_COOKIE_SECURE: ${RELAY_COOKIE_SECURE:-auto}
+      RELAY_EXTERNAL_ALLOWED_HOSTS: ${RELAY_EXTERNAL_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      RELAY_EXTERNAL_TIMEOUT_SECONDS: ${RELAY_EXTERNAL_TIMEOUT_SECONDS:-3.0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

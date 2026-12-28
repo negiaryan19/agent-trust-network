@@ -47,6 +47,8 @@ export function AppShell({
   onNavigate,
   state,
   connected,
+  liveMode = "polling",
+  guestSession = false,
   busy,
   notice,
   onDismissNotice,
@@ -60,6 +62,8 @@ export function AppShell({
   onNavigate: (r: RouteId) => void;
   state: RelayState | null;
   connected: boolean;
+  liveMode?: "sse" | "polling";
+  guestSession?: boolean;
   busy: boolean;
   notice: { msg: string; kind: "error" | "success" } | null;
   onDismissNotice: () => void;
@@ -229,7 +233,11 @@ export function AppShell({
                 connected ? "text-emerald-400" : "text-red-400"
               }`}
             />
-            <span>{connected ? "Local workspace connected" : "Reconnecting to server…"}</span>
+            <span>
+              {connected
+                ? `${guestSession ? "Isolated guest" : "Local workspace"} · ${liveMode === "sse" ? "Live SSE" : "Polling"}`
+                : "Reconnecting to server…"}
+            </span>
           </div>
           <button
             type="button"

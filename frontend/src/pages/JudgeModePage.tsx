@@ -43,7 +43,7 @@ export function JudgeModePage({
   onOpenReject: (taskId: string) => void;
   onStopTask: (taskId: string) => void;
   onRunScenarioStay: (
-    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
   ) => void;
   onDownloadEvidence: () => Promise<void>;
   onOpenTask: (taskId: string) => void;
@@ -73,7 +73,7 @@ export function JudgeModePage({
         a.approved &&
         a.online &&
         !a.quarantined &&
-        !a.external_key &&
+        (!a.external_key || (a.external_endpoint && a.trial_passed && a.health_ok)) &&
         (a.scores.schedule ?? 0) >= minScore
     )
     .sort(
@@ -529,13 +529,13 @@ export function JudgeModePage({
           />
           <ScoreCard
             label="Evidence Export"
-            value={scorecard.evidence_exported ? "JSON Ready" : "Pending"}
+            value={scorecard.evidence_exported ? "Signed" : "Ready"}
             sub={
               scorecard.evidence_exported
-                ? `${scorecard.evidence_exports_count} download(s) · Phase 3 signing pending`
-                : "Signed verifier arrives Phase 3"
+                ? `${scorecard.evidence_exports_count} download(s) · key ${scorecard.network_fingerprint || "local"}`
+                : `Key ${scorecard.network_fingerprint || "local"} · offline verifier ready`
             }
-            tone={scorecard.evidence_exported ? "warn" : "neutral"}
+            tone={scorecard.evidence_exported ? "ok" : "neutral"}
           />
         </div>
       </section>
@@ -608,9 +608,25 @@ export function JudgeModePage({
                     />
                   </div>
                   {step.id === "evidence_export" && (
-                    <p className="text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <strong>Honest scope note:</strong> {scorecard.evidence_note}
-                    </p>
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-indigo-950">
+                          Offline Verification (Zero Network Required)
+                        </strong>
+                        {scorecard.network_fingerprint && (
+                          <span className="font-mono text-[11px] bg-white border border-indigo-200 text-indigo-800 px-2 py-0.5 rounded-md">
+                            Network key: {scorecard.network_fingerprint}
+                          </span>
+                        )}
+                      </div>
+                      <pre className="font-mono text-[11px] bg-[#0F172A] text-emerald-300 rounded-md px-2.5 py-2 overflow-x-auto">
+                        {scorecard.verify_command ||
+                          `python3 scripts/verify_evidence.py relay-evidence-${judge.session_id.slice(0, 8)}.json`}
+                      </pre>
+                      <p className="text-[11px] text-indigo-900/80">
+                        {scorecard.evidence_note}
+                      </p>
+                    </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     {renderPrimaryAction(step)}
@@ -634,6 +650,58 @@ export function JudgeModePage({
             </article>
           );
         })}
+      </section>
+      {/* Bonus Advanced Attacks (Phase 4) */}
+      <section aria-label="Advanced attacks" className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-[15px] font-bold text-[#101828]">
+              Bonus Adversarial Checks (Attacks 4 &amp; 5)
+            </h3>
+            <p className="text-xs text-[#667085]">
+              Beyond the three mandatory attacks: test coordinated collusion and late cheating with Ed25519 key rotation &amp; revocation.
+            </p>
+          </div>
+          <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full">
+            {judge.advanced_attacks?.contained ?? 0}/{judge.advanced_attacks?.total ?? 2} contained
+          </span>
+        </div>
+        <div className="grid md:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#FAFBFD] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-sm text-[#101828]">Attack 4 · Collusion</strong>
+              <StatusBadge status={judge.advanced_attacks?.collusion?.outcome || "READY"} />
+            </div>
+            <p className="text-xs text-[#475467]">
+              Two approved agents share owner <em>Guild Alpha</em>, praise each other (+0), and try to rubber-stamp BK-17.
+            </p>
+            <button
+              type="button"
+              disabled={Boolean(activeTask) || busy}
+              onClick={() => onRunScenarioStay("collusion")}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Collusion Attack
+            </button>
+          </div>
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#FAFBFD] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-sm text-[#101828]">Attack 5 · Late Cheat &amp; Key Rotation</strong>
+              <StatusBadge status={judge.advanced_attacks?.late_cheat?.outcome || "READY"} />
+            </div>
+            <p className="text-xs text-[#475467]">
+              Earns +5, cheats (-30 on <code>schedule</code> only), rotates key <code>v1 → v2</code>, rejects revoked <code>v1</code> signatures.
+            </p>
+            <button
+              type="button"
+              disabled={Boolean(activeTask) || busy || Boolean(judge.advanced_attacks?.late_cheat)}
+              onClick={() => onRunScenarioStay("late-cheat")}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Late Cheat + Rotate
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   );

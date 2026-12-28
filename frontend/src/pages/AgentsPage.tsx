@@ -3,6 +3,14 @@ import { useState } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import type { RelayState } from "../types/relay";
 
+function isAvailable(a: RelayState["agents"][string]): boolean {
+  if (a.quarantined || !a.online || a.handler === "fault") return false;
+  if (a.external_key) {
+    return Boolean(a.external_endpoint && a.trial_passed && a.health_ok);
+  }
+  return true;
+}
+
 export function AgentsPage({
   state,
   onOpenRegister,
@@ -22,14 +30,9 @@ export function AgentsPage({
 
   const filtered = Object.values(state.agents).filter((a) => {
     if (cap && !(a.capabilities || [a.skill]).includes(cap)) return false;
-    if (
-      avail === "online" &&
-      (a.quarantined || !a.online || a.external_key || a.handler === "fault")
-    )
-      return false;
+    if (avail === "online" && !isAvailable(a)) return false;
     if (avail === "quarantined" && !a.quarantined) return false;
-    if (avail === "offline" && a.handler !== "fault" && a.online && !a.external_key)
-      return false;
+    if (avail === "offline" && (a.quarantined || isAvailable(a))) return false;
     if ((a.scores[a.skill] ?? 0) < minTrust) return false;
     if (search) {
       const hay = `${a.name} ${a.id} ${a.owner} ${a.skill} ${a.description}`.toLowerCase();
@@ -139,13 +142,42 @@ export function AgentsPage({
                   status={
                     a.quarantined
                       ? "QUARANTINED"
-                      : a.external_key || a.handler === "fault"
+                      : !isAvailable(a)
                         ? "OFFLINE"
                         : a.approved
                           ? "VERIFIED"
                           : "PENDING"
                   }
                 />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                    a.external_endpoint
+                      ? "bg-sky-50 text-sky-700 border-sky-200"
+                      : a.external_key
+                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                        : "bg-slate-50 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {a.external_endpoint
+                    ? "External HTTP"
+                    : a.external_key
+                      ? "External (no endpoint)"
+                      : "Local Process"}
+                </span>
+                {a.external_endpoint && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                      a.trial_passed
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    {a.trial_passed ? "Trial Passed" : "Trial Pending"}
+                  </span>
+                )}
               </div>
 
               <p className="text-xs text-[#475467] min-h-[34px]">

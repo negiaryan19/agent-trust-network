@@ -16,7 +16,7 @@ export function AttacksPage({
   state: RelayState;
   busy: boolean;
   onRunScenario: (
-    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work"
+    name: "impersonation" | "fake-reviews" | "valid-review" | "bad-work" | "collusion" | "late-cheat"
   ) => void;
   onOpenTask: (id: string) => void;
   onNavigate: (r: RouteId) => void;
@@ -31,7 +31,9 @@ export function AttacksPage({
   const lastImp = state.reports.find((r) => r.scenario === "impersonation");
   const lastFake = state.reports.find((r) => r.scenario === "fake-reviews");
   const lastValid = state.reports.find((r) => r.scenario === "valid-review");
-  const lastBadTask = state.tasks.find((t) => t.bad);
+  const lastCollusion = state.reports.find((r) => r.scenario === "collusion");
+  const lastLate = state.reports.find((r) => r.scenario === "late-cheat");
+  const lastBadTask = state.tasks.find((t) => t.bad && t.blocked.includes("alt-proxy"));
   const proxy = state.agents["alt-proxy"];
   const badRejected = Boolean(lastBadTask?.blocked.includes("alt-proxy"));
   const badRecovered = badRejected && Boolean(lastBadTask?.accepted.schedule);
@@ -48,7 +50,7 @@ export function AttacksPage({
         a.approved &&
         a.online &&
         !a.quarantined &&
-        !a.external_key &&
+        (!a.external_key || (a.external_endpoint && a.trial_passed && a.health_ok)) &&
         (a.scores.schedule ?? 0) >= minScore
     )
     .sort((a, b) => (b.scores.schedule ?? 0) - (a.scores.schedule ?? 0) || a.id.localeCompare(b.id));
@@ -303,6 +305,95 @@ export function AttacksPage({
           ) : (
             <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
               Starts a real 30-seat robotics request with Proxy online.
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Advanced Attacks (Phase 4) */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <StatusBadge status={lastCollusion ? lastCollusion.outcome : "READY"} />
+            <span className="font-mono text-[11px] text-[#667085]">
+              Advanced · Owner Diversity
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[#101828]">
+            4. Coordinated Collusion &amp; Rubber-Stamp
+          </h3>
+          <p className="text-[13px] text-[#475467]">
+            Two legitimate approved agents (<strong>Partner Alpha</strong> &amp; <strong>Partner Beta</strong>, shared owner <em>Guild Alpha</em>) mutually praise each other and attempt to rubber-stamp conflicting <strong>Lab A @ 09:00 (BK-17)</strong>.
+          </p>
+          <button
+            type="button"
+            disabled={active || busy}
+            onClick={() => onRunScenario("collusion")}
+            className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45 self-start"
+          >
+            Run Collusion Attack
+          </button>
+          {lastCollusion ? (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <KV label="Independent audit" value={lastCollusion.independent_audit_caught ? "Caught BK-17" : "Missed"} />
+              <KV label="Owner diversity" value={`${lastCollusion.owner_diversity} (${lastCollusion.unique_owners} owner / 2 agents)`} />
+              <KV label="Collusion risk signal" value={lastCollusion.risk_level} />
+              <KV label="Fake trust gained" value={`+${lastCollusion.fake_trust_gained}`} />
+              <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded p-2 mt-2">
+                <strong>Residual limit:</strong> {lastCollusion.residual_limitation}
+              </p>
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
+              Tests mutual praise (+0 pts) and independent audit override.
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-xs flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <StatusBadge status={lastLate ? lastLate.outcome : "READY"} />
+            <span className="font-mono text-[11px] text-[#667085]">
+              Advanced · Key Rotation
+            </span>
+          </div>
+          <h3 className="text-base font-bold text-[#101828]">
+            5. Late Cheating &amp; Key Compromise
+          </h3>
+          <p className="text-[13px] text-[#475467]">
+            <strong>Shift Scheduler</strong> earns trust on good work (<code>80 → 85</code>), then cheats with <strong>BK-17</strong> (<code>85 → 55</code>). <code>review</code> stays isolated at <code>60</code>; <code>schedule</code> enters probation; key rotates <code>v1 → v2</code> and revoked <code>v1</code> signatures fail.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={active || busy || Boolean(lastLate)}
+              onClick={() => onRunScenario("late-cheat")}
+              className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45"
+            >
+              Run Late Cheat + Key Rotation
+            </button>
+            {lastLate && !active && (
+              <button
+                type="button"
+                onClick={onOpenFresh}
+                className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                Fresh Session to Re-run
+              </button>
+            )}
+          </div>
+          {lastLate ? (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <KV label="Schedule trust" value={`${lastLate.schedule_initial} → ${lastLate.schedule_after_good} → ${lastLate.schedule_after_cheat}`} />
+              <KV label="Unrelated review trust" value={`Unchanged (${lastLate.review_after})`} />
+              <KV label="Probation capability" value={lastLate.probation_capabilities.join(", ")} />
+              <KV label="Recovered by" value={`${lastLate.recovered_by} (Lab ${lastLate.recovered_room} @ ${lastLate.recovered_slot})`} />
+              <KV label="Key rotation" value={`v${lastLate.old_key_version} (${lastLate.old_key_fingerprint.slice(0, 8)}) → v${lastLate.new_key_version} (${lastLate.new_key_fingerprint.slice(0, 8)})`} />
+              <KV label="Revoked v1 attempt" value={lastLate.revoked_key_rejection} />
+            </div>
+          ) : (
+            <div className="p-3 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC] text-xs text-[#667085]">
+              Verifies capability-isolated penalty, auto recovery, key rotation, and old-key rejection.
             </div>
           )}
         </section>

@@ -1,5 +1,34 @@
 # Review and validation report
 
+## Phases 4, 5 & 6 — Advanced Attacks, Live SSE & Public Demo Readiness
+
+- **110 pytest cases passed** (`103` prior + `7` new tests across `tests/test_advanced_attacks.py` and `tests/test_public_demo_and_sse.py`):
+  - **Attack 4 (Collusion):** two legitimate approved identities sharing owner `Guild Alpha`, mutual praise `+0`, independent audit catches `BK-17`, `owner_diversity == 0.5`, `risk_level == "HIGH"`, honest residual limitation included.
+  - **Attack 5 (Late Cheat & Key Rotation):** earns `+5` (`80 → 85`), cheats (`85 → 55`), unrelated `review` score untouched (`60`), `schedule` placed in `probation_capabilities` and excluded by discovery, recovers via `Planner` (`Lab B @ 09:00`), rotates Ed25519 key `v1 → v2`, rejects `v1`-signed messages (`"Revoked credential (old key version v1)"`), and rotated-session evidence bundle still passes offline `scripts/verify_evidence.py` (`10/10`).
+  - **Manual key rotation:** `POST /api/v1/agents/planner/rotate-key` revokes `v1` and rejects old-key envelopes.
+  - **Phase 5 SSE:** `GET /api/v1/stream` emits `text/event-stream` `event: state` JSON notifications; frontend prefers `EventSource` with automatic polling fallback.
+  - **Phase 6 Guest Isolation:** `RELAY_PUBLIC_DEMO_MODE=true` isolates `guest_a`, `guest_b`, and primary operator SQLite sandboxes; tampered cookies return `401`; disabled by default (`403`); TTL cleanup deletes expired directories; rate limit returns `429`; `X-Forwarded-Proto: https` marks cookies `Secure` when `RELAY_TRUST_PROXY_HEADERS=true`.
+- **Docker Compose config:** validated (`docker compose config --quiet`); image not built/deployed in this session.
+- **Public hosting:** prepared locally (see [DEPLOYMENT.md](DEPLOYMENT.md)); deployment itself requires manual host credentials and explicit approval.
+
+## Phase 3 — Signed Evidence Bundle & Offline Verifier
+
+- **103 pytest cases passed** (`100` prior + `3` new tests in `tests/test_evidence_bundle.py`): full 10/10 offline CLI pass on a rich session (normal task, impersonation, fake/valid reviews, bad-work recovery), wrong `--expected-fingerprint` failure (exit non-zero), exact 1-byte payload tamper failure, altered trust score failure (both raw and re-signed manifest), replayed artifact detection, replaced manifest & artifact signatures, private-key-material leak detection, and broken recovery-chain detection.
+- **Production frontend build passed** (`tsc -b && vite build`, `0` errors, `0` chunk warnings).
+- **Phases 4–6 not yet implemented:** collusion + late-cheat/key-rotation attacks, SSE streaming, and per-visitor public guest isolation.
+
+## Phase 2 — Real External Agent & A2A Discovery
+
+- **100 pytest cases passed** (`86` prior + `14` new cases in `tests/test_external_agent.py`), including:
+  - Public, sanitized A2A Agent Card at `/.well-known/agent-card.json`.
+  - Strict endpoint SSRF validation (9 rejected URL patterns: `file://`, `ftp://`, URL credentials, query/fragment, `..` traversal, disallowed host, `169.254.169.254`, `0.0.0.0`).
+  - Protocol rejections: invalid Ed25519 signature, forbidden `command` field, expired timestamp, mismatched/replayed message ID, oversized response (`> 2048` test limit), and HTTP `302` redirect block.
+  - Real two-OS-process run (`examples/external_agent/agent.py` against `uvicorn` subprocess): discovers Agent Card, enrols via Ed25519 challenge-response, passes callback capability trial, executes a signed task across processes (`Lab B @ 09:00`), earns `+5` trust (`60 → 65`), detects disconnect on `/health` (`502`), detects slow-agent timeout (`--delay 2.5`), and honours quarantine.
+  - Automatic timeout recovery to local `Planner` (`attempt 2`, `external_timeout` incident recorded, `health_ok: false`).
+  - Operator Stop during an in-flight external HTTP request discards the late signed result.
+- **Production frontend build passed** (`tsc -b && vite build`, `0` errors, `0` chunk warnings).
+- **Phases 3–6 not yet implemented:** signed evidence manifest + `scripts/verify_evidence.py`, collusion + late-cheat/key-rotation attacks, SSE streaming, and per-visitor public guest isolation.
+
 ## Phase 1 — Judge Mode addition
 
 - **86 pytest cases passed** (`78` baseline + `4` new Judge Mode cases in `tests/test_judge_mode.py` + `4` CodeRabbit-driven regression checks across `tests/test_auth.py` and `tests/test_regressions.py`) in isolated temporary SQLite directories.

@@ -10,14 +10,22 @@ export function TrustPassportDrawer({
   agentId,
   onClose,
   onToggleQuarantine,
+  onRefreshState,
 }: {
   agentId: string | null;
   onClose: () => void;
   onToggleQuarantine: (agentId: string, blocked: boolean, name: string) => void;
+  onRefreshState?: () => void;
 }) {
   const [passport, setPassport] = useState<AgentPassport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [extBusy, setExtBusy] = useState(false);
+  const [extMsg, setExtMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const dialogRef = useDialog(Boolean(agentId), onClose);
+
+  useEffect(() => {
+    setExtMsg(null);
+  }, [agentId]);
 
   useEffect(() => {
     if (!agentId) {
@@ -106,6 +114,15 @@ export function TrustPassportDrawer({
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200">
                       {isTest ? "Test Identity" : "Legitimate Agent"}
                     </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        passport.external_endpoint
+                          ? "bg-sky-50 text-sky-700 border-sky-200"
+                          : "bg-slate-50 text-slate-600 border-slate-200"
+                      }`}
+                    >
+                      {passport.external_endpoint ? "External HTTP" : "Local"}
+                    </span>
                   </div>
 
                   <p className="text-[13px] text-[#475467]">{passport.description}</p>
@@ -114,7 +131,37 @@ export function TrustPassportDrawer({
                     <Row label="Agent ID" value={passport.id} mono />
                     <Row label="Approved Owner" value={`${passport.owner} (simulated)`} />
                     <Row label="Key Fingerprint" value={passport.fingerprint} mono />
+                    <Row label="Key Version" value={`v${passport.key_version ?? 1}`} mono />
+                    {passport.revoked_keys && passport.revoked_keys.length > 0 && (
+                      <Row
+                        label="Revoked Keys"
+                        value={passport.revoked_keys.map((k) => `v${k.version} (${k.fingerprint.slice(0, 8)})`).join(", ")}
+                        mono
+                      />
+                    )}
+                    {passport.probation_capabilities && passport.probation_capabilities.length > 0 && (
+                      <Row
+                        label="Probation"
+                        value={passport.probation_capabilities.join(", ")}
+                      />
+                    )}
                     <Row label="Endpoint" value={passport.endpoint} mono />
+                    {passport.external_endpoint && (
+                      <>
+                        <Row
+                          label="Capability Trial"
+                          value={passport.trial_passed ? "Passed" : "Pending / Failed"}
+                        />
+                        <Row
+                          label="Health Check"
+                          value={
+                            passport.health_ok
+                              ? "Reachable"
+                              : passport.external_unavailable_reason || "Unavailable"
+                          }
+                        />
+                      </>
+                    )}
                     <Row
                       label="Completed / Failed"
                       value={`${passport.completed_tasks || 0} / ${passport.failed_tasks || 0}`}
@@ -133,7 +180,7 @@ export function TrustPassportDrawer({
                     <h3 className="text-[13px] font-semibold text-[#101828] mb-2.5">
                       Capability-Specific Trust{" "}
                       <span className="text-[#667085] font-normal">
-                        (min {minScore} · synthetic seed)
+                        (min {minScore} · {passport.synthetic_seed === false ? "baseline" : "synthetic seed"})
                       </span>
                     </h3>
                     <div className="space-y-3">
@@ -213,7 +260,7 @@ export function TrustPassportDrawer({
                       </div>
                     ) : (
                       <p className="text-xs text-[#667085]">
-                        Synthetic baseline score ({passport.scores[passport.skill]}). No verified changes yet.
+                        {passport.synthetic_seed === false ? "Enrolled baseline score" : "Synthetic baseline score"} ({passport.scores[passport.skill]}). No verified changes yet.
                       </p>
                     )}
                   </div>
@@ -255,7 +302,99 @@ export function TrustPassportDrawer({
                     </pre>
                   </details>
 
-                  <div className="pt-3 border-t border-[#E4E7EC] flex items-center gap-3">
+                  {passport.external_endpoint && (
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 space-y-2">
+                      <div className="text-xs font-semibold text-sky-900">
+                        External Process Controls
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={extBusy}
+                          onClick={async () => {
+                            setExtBusy(true);
+                            setExtMsg(null);
+                            try {
+                              const res = await api.runExternalTrial(passport.id);
+                              setPassport(res.agent);
+                              setExtMsg({ text: "Capability trial passed; agent eligible for discovery.", ok: true });
+                              onRefreshState?.();
+                            } catch (e) {
+                              const fresh = await api.getPassport(passport.id).catch(() => null);
+                              if (fresh) setPassport(fresh);
+                              setExtMsg({ text: e instanceof Error ? e.message : "Trial failed", ok: false });
+                              onRefreshState?.();
+                            } finally {
+                              setExtBusy(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-sky-700 text-white text-xs font-semibold hover:bg-sky-800 disabled:opacity-45"
+                        >
+                          Run Trial
+                        </button>
+                        <button
+                          type="button"
+                          disabled={extBusy}
+                          onClick={async () => {
+                            setExtBusy(true);
+                            setExtMsg(null);
+                            try {
+                              const res = await api.checkExternalHealth(passport.id);
+                              setPassport(res.agent);
+                              setExtMsg({ text: "Health check passed.", ok: true });
+                              onRefreshState?.();
+                            } catch (e) {
+                              const fresh = await api.getPassport(passport.id).catch(() => null);
+                              if (fresh) setPassport(fresh);
+                              setExtMsg({ text: e instanceof Error ? e.message : "Health check failed", ok: false });
+                              onRefreshState?.();
+                            } finally {
+                              setExtBusy(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sky-900 text-xs font-semibold hover:bg-sky-100 disabled:opacity-45"
+                        >
+                          Check Health
+                        </button>
+                      </div>
+                      {extMsg && (
+                        <p className={`text-[11.5px] font-medium ${extMsg.ok ? "text-emerald-800" : "text-red-700"}`}>
+                          {extMsg.text}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t border-[#E4E7EC] flex flex-wrap items-center gap-2.5">
+                    {!passport.external_endpoint && (
+                      <button
+                        type="button"
+                        disabled={extBusy}
+                        onClick={async () => {
+                          setExtBusy(true);
+                          setExtMsg(null);
+                          try {
+                            const res = await api.rotateAgentKey(passport.id);
+                            setPassport(res.agent);
+                            setExtMsg({
+                              text: `Rotated to v${res.agent.key_version}; revoked v${res.revoked.version}.`,
+                              ok: true,
+                            });
+                            onRefreshState?.();
+                          } catch (e) {
+                            setExtMsg({
+                              text: e instanceof Error ? e.message : "Key rotation failed",
+                              ok: false,
+                            });
+                          } finally {
+                            setExtBusy(false);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-45"
+                      >
+                        Rotate Key
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -278,6 +417,11 @@ export function TrustPassportDrawer({
                       Quarantining stops active tasks using this agent.
                     </span>
                   </div>
+                  {extMsg && !passport.external_endpoint && (
+                    <p className={`text-[11.5px] font-medium ${extMsg.ok ? "text-emerald-800" : "text-red-700"}`}>
+                      {extMsg.text}
+                    </p>
+                  )}
                 </>
               )}
             </div>

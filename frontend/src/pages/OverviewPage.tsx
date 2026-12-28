@@ -204,7 +204,7 @@ export function OverviewPage({
         <KPI
           label="Blocked Incidents"
           value={m.blocked_incidents}
-          sub={`${m.reviews_rejected} fake reviews blocked`}
+          sub={`${state.judge?.scorecard?.signatures_checked ?? 0} sigs · ${state.judge?.scorecard?.total_attacks_contained ?? 0}/5 attacks`}
           cls={m.blocked_incidents > 0 ? "text-red-600" : ""}
           icon={ShieldAlert}
           accent="border-t-red-500"

@@ -25,6 +25,7 @@ class ChallengeInput(Strict):
     public_key: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-fA-F]+$")
     capability: Literal["schedule", "interpret", "verify", "review"] = "schedule"
     description: str | None = Field(default=None, max_length=180)
+    endpoint_url: str | None = Field(default=None, max_length=256)
 
 
 class EnrolInput(Strict):

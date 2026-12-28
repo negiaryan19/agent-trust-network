@@ -15,12 +15,14 @@ class JudgeInspectInput(BaseModel):
 
 @router.get("")
 async def v1_judge_status(request: Request):
-    return build_judge_status(request.app.state.db.read())
+    db = request.state.db
+    return build_judge_status(db.read(), network_identity=db.registry.keys.network_identity())
 
 
 @router.post("/inspect")
 async def v1_judge_inspect(request: Request, body: JudgeInspectInput):
-    with request.app.state.db.edit() as s:
+    db = request.state.db
+    with db.edit() as s:
         ensure_defaults(s)
         agent = s["agents"].get(body.agent_id)
         if not agent:
@@ -36,19 +38,20 @@ async def v1_judge_inspect(request: Request, body: JudgeInspectInput):
                 evidence_reference=agent["fingerprint"],
                 detail=f"Inspected Trust Passport for {agent['name']} ({body.agent_id}).",
             )
-        return build_judge_status(s)
+        return build_judge_status(s, network_identity=db.registry.keys.network_identity())
 
 
 @router.post("/evidence-export")
 async def v1_judge_evidence_export(request: Request):
-    with request.app.state.db.edit() as s:
+    db = request.state.db
+    with db.edit() as s:
         ensure_defaults(s)
         ts = now_iso()
         s["judge"]["evidence_exports"].append(
             {
                 "exported_at": ts,
                 "session_id": s["id"],
-                "format": "sanitized_json",
+                "format": "signed_evidence_bundle",
             }
         )
         audit_log(
@@ -57,6 +60,6 @@ async def v1_judge_evidence_export(request: Request):
             action="evidence_exported",
             outcome="EXPORTED",
             evidence_reference=f"relay-evidence-{s['id'][:8]}.json",
-            detail="Downloaded sanitized session JSON evidence bundle (private keys excluded).",
+            detail="Downloaded Ed25519-signed evidence bundle (private keys excluded).",
         )
-        return build_judge_status(s)
+        return build_judge_status(s, network_identity=db.registry.keys.network_identity())
